@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RossLibrary prototype</title>
+<style>
+:root{color-scheme:light dark;--bg:#fafafa;--bar:#ebebeb;--card:#fff;--fg:#2e2e2e;--dim:#666;--line:#0000001a;--acc:#e95420;--acct:#b83a0b;--soft:#e9542022}
+@media(prefers-color-scheme:dark){:root{--bg:#242424;--bar:#303030;--card:#363636;--fg:#f7f7f7;--dim:#b5b5b5;--line:#ffffff1c;--acct:#ff9168;--soft:#e9542038}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 "Ubuntu Sans",Ubuntu,Cantarell,system-ui,sans-serif}
+#app{max-width:480px;margin:auto;min-height:100vh;padding-bottom:84px}
+button,input,select{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;min-height:44px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;z-index:2;background:var(--bar);border-bottom:1px solid var(--line);display:flex;align-items:center;height:56px;padding:0 8px}
+header h1{font-size:17px;margin:0;flex:1;text-align:center}header button,header span{width:44px;font-size:26px;border-radius:9px}
+main{padding:14px}
+input,select{width:100%;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.seg{display:flex;background:var(--bar);border-radius:10px;padding:3px;margin:12px 0 18px}
+.seg button{flex:1;border-radius:8px}.seg [aria-pressed=true]{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0003}
+h2{font-size:15px;margin:22px 4px 8px;display:flex;gap:9px;align-items:center}h2 small{color:var(--dim);font-weight:400;margin-left:auto}
+.folder{width:25px;height:17px;background:var(--acc);border-radius:3px;position:relative;margin-top:4px;flex:none}.folder:before{content:"";position:absolute;top:-4px;left:0;width:11px;height:6px;background:#a93a12;border-radius:3px 3px 0 0;z-index:-1}
+h2{isolation:isolate}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;width:100%;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.row div{flex:1;min-width:0}.row b{display:block;font-weight:600}.row small,.dim{color:var(--dim);font-size:14px}
+.cover{width:42px;height:60px;border-radius:4px;color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.tag{font-size:13px;border-radius:20px;padding:3px 10px;background:var(--bar);white-space:nowrap}.tag.on{background:var(--soft);color:var(--acct)}
+.primary,.flat{width:100%;border-radius:10px;font-weight:600;margin-top:12px;min-height:48px}.primary{background:#c7421a;color:#fff}.flat{background:var(--bar)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--bar);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px;z-index:2}
+nav button{width:180px;border-radius:10px;min-height:52px}nav [aria-current=page]{background:var(--soft);color:var(--acct);font-weight:700}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--fg);width:min(440px,calc(100% - 24px));padding:20px;max-height:88vh}dialog::backdrop{background:#0008}
+dialog h3{margin:0 0 12px;font-size:20px}label{display:block;margin:10px 0 4px;font-size:14px;color:var(--dim)}
+.shelf{height:150px;background:linear-gradient(#5e2750,#2c001e);border-radius:12px;display:flex;align-items:flex-end;justify-content:center;gap:4px;border-bottom:10px solid #a5673f;margin-bottom:12px}
+.shelf i{writing-mode:vertical-rl;font:600 12px sans-serif;color:#fff;padding:7px 5px;height:125px;overflow:hidden;white-space:nowrap;border-radius:3px 3px 0 0;outline:2px dashed #fff9;outline-offset:-3px}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--acc);flex:none}
+.note{font-size:13px;color:var(--dim);margin:14px 4px}
+</style></head><body><div id="app">
+<header><span></span><h1 id="title">Library</h1><button id="add" aria-label="Add books">+</button></header>
+<main id="lib"><input id="q" type="search" placeholder="Search title or author" aria-label="Search title or author">
+<div class="seg" id="seg"><button data-f="all">All</button><button data-f="unread">To read</button><button data-f="read">Read</button></div><div id="books"></div></main>
+<main id="find" hidden><input id="fq" type="search" placeholder="Title or author" aria-label="Find an ebook or audiobook">
+<div class="seg" id="fseg"><button data-k="ebook">Ebook</button><button data-k="audio">Audiobook</button></div><div id="res"></div>
+<p class="note">Prototype: sources are examples, nothing is searched online.</p></main></div>
+<nav><button data-p="lib">Library</button><button data-p="find">Find</button></nav>
+<dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const K=['Computing, general works','Philosophy, psychology','Religion','Social sciences','Language','Science','Medicine, technology','Arts, leisure','Literature','History, geography'];
+const C=['#772953','#0e8420','#335280','#a13905','#4b6169','#7764d8'];
+let books=[['1984','George Orwell','823.914',1],['Il nome della rosa','Umberto Eco','853.914',1],['Il mondo di ieri','Stefan Zweig','833',0],['Harry Potter e la pietra filosofale','J.K. Rowling','823.914',1],['Il riposo della polpetta','Massimo Montanari','394.1209',0],['Il bambino inascoltato','Alice Miller','618.928917',0],['Il signore degli anelli','J.R.R. Tolkien','',0]].map(([t,a,d,r])=>({t,a,d,r:!!r}));
+const spines=[['Il fu Mattia Pascal','Luigi Pirandello','853.912'],['Se questo è un uomo','Primo Levi','940.5318'],['Le città invisibili','Italo Calvino','853.914']];
+let f='all',k='ebook';
+const cover=b=>`<span class="cover" style="background:${C[(b.t.length+b.a.length)%6]}">${esc(b.t[0])}</span>`;
+function draw(){
+ const q=$('#q').value.toLowerCase(),v=books.filter(b=>(f=='all'||b.r==(f=='read'))&&(b.t+b.a).toLowerCase().includes(q)),g={};
+ v.sort((a,b)=>a.d.localeCompare(b.d)||a.t.localeCompare(b.t)).forEach(b=>(g[/^\d/.test(b.d)?b.d[0]:'x']??=[]).push(b));
+ $('#books').innerHTML=Object.entries(g).map(([c,l])=>`<h2><span class="folder"></span>${c=='x'?'Not classified':c+'00 · '+K[c]}<small>${l.length}</small></h2><div class="list">${l.map(b=>`<button class="row" data-i="${books.indexOf(b)}">${cover(b)}<div><b>${esc(b.t)}</b><small>${esc(b.a)}${b.d?' · '+esc(b.d):''}</small></div><span class="tag ${b.r?'on':''}">${b.r?'Read':'To read'}</span></button>`).join('')}</div>`).join('')||'<p class="dim">No books here. Tap + to add one.</p>';
+ $$('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==f));
+ $$('#fseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==k));
+ const n=$('#fq').value.trim(),S=k=='ebook'?[['Free','Project Gutenberg','Classics out of copyright'],['Library loan','MLOL','With your library card'],['Buy','Apple Books','Price shown in the app'],['Buy','Kobo','Opens the search']]:[['Free','LibriVox','Classics read by volunteers'],['Library loan','MLOL','With your library card'],['Buy','Apple Books','Price shown in the app'],['Subscription','Audible','Opens the search'],['Subscription','Storytel','Opens the search']];
+ $('#res').innerHTML=n?`<h2>Where to look for “${esc(n)}”</h2><div class="list">${S.map(s=>`<div class="row"><div><b>${s[1]}</b><small>${s[2]}</small></div><span class="tag ${s[0]=='Free'?'on':''}">${s[0]}</span></div>`).join('')}</div>`:`<h2>From your library</h2><div class="list">${books.map(b=>`<button class="row" data-t="${esc(b.t)}">${cover(b)}<div><b>${esc(b.t)}</b><small>${esc(b.a)}</small></div></button>`).join('')}</div>`;
+}
+function page(p){['lib','find'].forEach(x=>$('#'+x).hidden=x!=p);$('#title').textContent=p=='lib'?'Library':'Find';$('#add').style.visibility=p=='lib'?'':'hidden';$$('nav button').forEach(b=>b.dataset.p==p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);draw()}
+const D=$('#dlg'),show=h=>{D.innerHTML=h+'<button class="flat" data-a="close">Close</button>';if(!D.open)D.showModal()};
+const form=(t='',a='',d='')=>show(`<h3>Add a book</h3><label for="nt">Title</label><input id="nt" value="${esc(t)}"><label for="na">Author</label><input id="na" value="${esc(a)}"><label for="nd">Dewey number (filled in from the catalogue)</label><input id="nd" inputmode="decimal" value="${esc(d)}"><button class="primary" data-a="save">Add to library</button>`);
+let cur;
+const detail=b=>{cur=b;show(`<h3>${esc(b.t)}</h3><p>${esc(b.a)}</p><p class="dim">${b.d?'Dewey '+esc(b.d):'No Dewey number in the catalogue: choose a shelf'}</p><label for="ed">Dewey number</label><input id="ed" inputmode="decimal" value="${esc(b.d)}"><button class="primary" data-a="toggle">Mark as ${b.r?'to read':'read'}</button><button class="flat" data-a="dewey">Save Dewey number</button><button class="flat" data-a="look">Find ebook or audiobook</button>`)};
+const A={close(){D.close()},manual(){form()},barcode(){form('Frammenti di un discorso amoroso','Roland Barthes','808')},
+photo(){show(`<h3>3 books recognised</h3><div class="shelf">${spines.map((s,i)=>`<i style="background:${C[i+1]}">${s[0]}</i>`).join('')}</div><div class="list">${spines.map((s,i)=>`<label class="row" style="margin:0;color:inherit"><input type="checkbox" value="${i}" checked><div><b>${s[0]}</b><small>${s[1]} · ${s[2]}</small></div></label>`).join('')}</div><button class="primary" data-a="addsel">Add selected</button>`)},
+addsel(){$$('#dlg input:checked').forEach(c=>{const s=spines[c.value];if(!books.some(b=>b.t==s[0]))books.push({t:s[0],a:s[1],d:s[2],r:false})});D.close();draw()},
+save(){const t=$('#nt').value.trim();if(!t)return $('#nt').focus();books.push({t,a:$('#na').value.trim(),d:$('#nd').value.trim(),r:false});D.close();draw()},
+toggle(){cur.r=!cur.r;D.close();draw()},dewey(){cur.d=$('#ed').value.trim();D.close();draw()},look(){D.close();$('#fq').value=cur.t;page('find')}};
+D.onclick=e=>{const a=e.target.closest('[data-a]');if(a)A[a.dataset.a]()};
+$('#add').onclick=()=>show('<h3>Add books</h3><button class="primary" data-a="photo">Photo of one or more books</button><button class="flat" data-a="barcode">Scan a barcode</button><button class="flat" data-a="manual">Enter by hand</button>');
+$('#books').onclick=e=>{const r=e.target.closest('[data-i]');if(r)detail(books[r.dataset.i])};
+$('#res').onclick=e=>{const r=e.target.closest('[data-t]');if(r){$('#fq').value=r.dataset.t;draw()}};
+$('#seg').onclick=e=>{if(e.target.dataset.f){f=e.target.dataset.f;draw()}};$('#fseg').onclick=e=>{if(e.target.dataset.k){k=e.target.dataset.k;draw()}};
+$('nav').onclick=e=>{if(e.target.dataset.p)page(e.target.dataset.p)};$('#q').oninput=$('#fq').oninput=draw;page('lib');
+</script></body></html>
