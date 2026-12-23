@@ -28,6 +28,7 @@ object AppIcons {
     val Back = line("back", "M15 18l-6-6 6-6")
     val Close = line("close", "M6 6l12 12M18 6L6 18")
     val Search = line("search", circle(11f, 11f, 7f), "M20 20l-4-4")
+    val Info = line("info", circle(12f, 12f, 9f), "M12 11v5.5M12 7.5v.01")
     val Plus = line("plus", "M12 5v14M5 12h14")
     val Camera = line("camera", "M4 7.5h3.5L9.5 5h5l2 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z", circle(12f, 13f, 3.5f))
     val Image = line("image", "M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5 5 4.5", circle(15.5f, 9f, 1.2f))

@@ -45,12 +45,14 @@ import java.io.File
 
 @Composable
 fun LibraryScreen(
-    books: List<Book>?, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit, onOpen: (Book) -> Unit,
+    books: List<Book>?, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit,
+    update: String?, onAbout: () -> Unit, onOpen: (Book) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        HeaderBar("Library", end = { IconAction(AppIcons.Plus, "Add books", onAdd) })
+        HeaderBar("Library", start = { IconAction(AppIcons.Info, "About", onAbout) }, end = { IconAction(AppIcons.Plus, "Add books", onAdd) })
+        if (update != null) PrimaryButton("Version $update is available", Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp), onClick = onAbout)
         if (books == null) return
         if (books.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(28.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {

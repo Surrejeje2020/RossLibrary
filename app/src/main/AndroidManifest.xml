@@ -5,6 +5,10 @@
     <!-- Nessun permesso fotocamera: la foto la scatta l'app Fotocamera del telefono. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Aggiornamento dall'app: installazione dell'APK scaricato da GitHub Releases. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Dal secondo aggiornamento in poi, su Android 12+, installazione senza conferma. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:name=".RossLibraryApp"
@@ -33,6 +37,9 @@
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:node="remove" />
+        <receiver
+            android:name=".update.InstallReceiver"
+            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

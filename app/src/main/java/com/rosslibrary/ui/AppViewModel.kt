@@ -56,6 +56,7 @@ data class FindState(
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val app = app as RossLibraryApp
     val library = this.app.library
+    val updates = this.app.updates
 
     /** Null finché l'elenco non è stato letto. */
     val books = library.books.stateIn(viewModelScope, SharingStarted.Eagerly, null)

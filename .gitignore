@@ -12,3 +12,6 @@ captures/
 *.keystore
 keystore.properties
 *.p12
+
+# Uscita di scripts/release.sh
+/dist/

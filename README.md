@@ -36,6 +36,27 @@ Con `LIVE=1` i test provano anche il riconoscimento sul catalogo SBN vero. Per u
 
 L'edizione è sicura solo con il codice a barre: da un dorso si riconosce l'opera e, se si legge, l'editore. Anno e ISBN restano vuoti invece di essere indovinati.
 
+## Aggiornamenti e firma
+
+Solo la versione firmata (`com.rosslibrary`) si aggiorna dall'app; l'APK di prova (`com.rosslibrary.debug`) no. L'app legge `latest.json` dall'ultima release all'avvio, se il controllo precedente ha più di 6 ore, oppure da **About → Check for updates**. Prima di installare verifica SHA-256, pacchetto, versionCode e chiave di firma.
+
+### Segreti da inserire una volta sola
+
+In GitHub, Settings → Secrets and variables → Actions:
+
+- `ROSSLIBRARY_KEYSTORE_BASE64`: il file `.jks` in base64
+- `ROSSLIBRARY_KEYSTORE_PASSWORD`: la sua password
+
+Alias `rosslibrary`. Impronta SHA-256 del certificato: `0d7002ac489b9d09ee3b645be3e3f6061d25adda85b76470c77f497d0dce29a6`. Il keystore non va mai nel repository. Se si perde, le versioni future non potranno aggiornare quella installata.
+
+### Pubblicare una versione
+
+1. Aumentare `versionCode` e `versionName` in `app/build.gradle.kts`.
+2. Scrivere le note in `note-di-rilascio/<versionName>.md`.
+3. Dal sito di GitHub, Releases → Draft a new release, con un tag nuovo `v<versionName>` e come destinazione il ramo che contiene il codice. L'Action `release.yml` esegue i test e aggiunge APK, hash e `latest.json`. In alternativa basta il push del tag.
+
+In locale: `scripts/release.sh` con un file `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`).
+
 ## Licenze
 
 Font Ubuntu Sans: Ubuntu Font Licence 1.0, testo in [`licenses/`](licenses/UBUNTU-FONT-LICENCE.txt).

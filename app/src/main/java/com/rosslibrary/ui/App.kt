@@ -53,12 +53,14 @@ private const val SEARCH = 1
 private const val MANUAL = 2
 private const val DETAIL = 3
 private const val EDIT = 4
+private const val ABOUT = 5
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun App(model: AppViewModel) {
     val context = LocalContext.current
     val books by model.books.collectAsStateWithLifecycle()
+    val update by model.updates.available.collectAsStateWithLifecycle(null)
     val photo by model.photo.collectAsStateWithLifecycle()
 
     var page by rememberSaveable { mutableIntStateOf(0) }
@@ -138,6 +140,7 @@ fun App(model: AppViewModel) {
                     model.delete(book)
                 },
             )
+            screen == ABOUT -> AboutScreen(model.updates) { screen = NONE }
             photo != PhotoState.None -> PhotoScreen(
                 photo,
                 onClose = model::closePhoto, onRetry = model::retryPhoto, onNewPhoto = ::takePhoto,
@@ -147,7 +150,7 @@ fun App(model: AppViewModel) {
             else -> Column {
                 Box(Modifier.weight(1f)) {
                     if (page == 0) {
-                        LibraryScreen(books, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead) {
+                        LibraryScreen(books, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, update = update?.versionName.takeIf { model.updates.enabled }, onAbout = { screen = ABOUT }) {
                             bookId = it.id
                             screen = DETAIL
                         }

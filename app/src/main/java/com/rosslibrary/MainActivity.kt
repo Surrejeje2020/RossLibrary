@@ -25,6 +25,12 @@ class MainActivity : ComponentActivity() {
         setContent { RossLibraryTheme { App(model) } }
     }
 
+    /** Al ritorno dalle impostazioni, l'aggiornamento in attesa del permesso riprende. */
+    override fun onResume() {
+        super.onResume()
+        (application as RossLibraryApp).updates.onResume()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readShared(intent)
