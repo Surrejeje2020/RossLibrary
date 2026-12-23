@@ -1,0 +1,193 @@
+package com.rosslibrary.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.rosslibrary.RossLibraryApp
+import com.rosslibrary.catalog.CatalogRecord
+import com.rosslibrary.catalog.Isbn
+import com.rosslibrary.data.Book
+import com.rosslibrary.find.Format
+import com.rosslibrary.find.Offer
+import com.rosslibrary.photo.BookIdentifier.Companion.workKey
+import com.rosslibrary.photo.Found
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Una riga dell'elenco da confermare dopo una foto. */
+data class ReviewItem(val id: Int, val found: Found, val selected: Boolean, val owned: Boolean)
+
+sealed interface PhotoState {
+    data object None : PhotoState
+    data class Working(val step: String) : PhotoState
+    data class Failed(val message: String) : PhotoState
+    data class Review(val items: List<ReviewItem>) : PhotoState
+}
+
+sealed interface SearchState {
+    data object Idle : SearchState
+    data object Loading : SearchState
+    data class Done(val records: List<CatalogRecord>) : SearchState
+    data object Failed : SearchState
+}
+
+/** Esito di una fonte: null in [offers] vuol dire che non ha risposto. */
+data class SourceResult(val name: String, val offers: List<Offer>?)
+
+data class FindState(
+    val title: String = "",
+    val author: String = "",
+    val format: Format = Format.EBOOK,
+    val loading: Boolean = false,
+    val sources: List<SourceResult> = emptyList(),
+)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val app = app as RossLibraryApp
+    val library = this.app.library
+
+    /** Null finché l'elenco non è stato letto. */
+    val books = library.books.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // --- Foto
+
+    val photo = MutableStateFlow<PhotoState>(PhotoState.None)
+    private var photoJob: Job? = null
+    private var lastPhoto: Uri? = null
+
+    fun readPhoto(uri: Uri) {
+        lastPhoto = uri
+        photoJob?.cancel()
+        photoJob = viewModelScope.launch {
+            photo.value = PhotoState.Working("Reading the photo…")
+            photo.value = try {
+                val seen = app.reader.read(uri)
+                photo.value = PhotoState.Working("Looking up the catalogue…")
+                val found = app.identifier.identify(seen)
+                if (found.isEmpty()) {
+                    PhotoState.Failed("No text found. Get closer, avoid glare, or photograph the barcode on the back.")
+                } else {
+                    val owned = ownedKeys()
+                    PhotoState.Review(found.mapIndexed { i, f -> item(i, f, owned) })
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IOException) {
+                PhotoState.Failed("The catalogue did not answer. Check your connection and try again.")
+            } catch (_: SecurityException) {
+                PhotoState.Failed("This photo can no longer be opened. Choose it again.")
+            }
+        }
+    }
+
+    fun retryPhoto() { lastPhoto?.let(::readPhoto) }
+
+    fun closePhoto() {
+        photoJob?.cancel()
+        photo.value = PhotoState.None
+        // Le foto servono solo al riconoscimento: non restano sul telefono.
+        File(app.cacheDir, "photos").listFiles()?.forEach { it.delete() }
+    }
+
+    private suspend fun ownedKeys() = library.books.first().map { workKey(it.title, it.author) }.toSet()
+
+    private fun item(id: Int, f: Found, owned: Set<String>): ReviewItem {
+        val has = f.record?.let { workKey(it) in owned } ?: false
+        return ReviewItem(id, f, selected = f.sure && !has, owned = has)
+    }
+
+    fun toggle(id: Int) = review { items -> items.map { if (it.id == id && it.found.record != null) it.copy(selected = !it.selected) else it } }
+
+    /** L'utente ha scelto un'altra scheda per una riga della foto. */
+    fun replace(id: Int, record: CatalogRecord) {
+        viewModelScope.launch {
+            val owned = ownedKeys()
+            review { items ->
+                items.map { if (it.id == id) item(id, it.found.copy(record = record, sure = true), owned).copy(selected = true) else it }
+            }
+        }
+    }
+
+    private fun review(change: (List<ReviewItem>) -> List<ReviewItem>) =
+        photo.update { if (it is PhotoState.Review) PhotoState.Review(change(it.items)) else it }
+
+    fun addSelected() {
+        val items = (photo.value as? PhotoState.Review)?.items ?: return
+        val books = items.filter { it.selected }.mapNotNull { i -> i.found.record?.let { toBook(it, i.found.isbn) } }
+        closePhoto()
+        viewModelScope.launch { library.add(books) }
+    }
+
+    private fun toBook(r: CatalogRecord, isbn: String? = null) =
+        Book(title = r.title, author = r.author, publisher = r.publisher, year = r.year, isbn = isbn ?: r.isbn, bid = r.bid)
+
+    // --- Ricerca nel catalogo
+
+    val search = MutableStateFlow<SearchState>(SearchState.Idle)
+    private var searchJob: Job? = null
+
+    fun searchCatalogue(text: String) {
+        searchJob?.cancel()
+        if (text.trim().length < 2) {
+            search.value = SearchState.Idle
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(500)
+            search.value = SearchState.Loading
+            search.value = try {
+                val isbn = Isbn.normalize(text)
+                val records = if (isbn != null) app.catalog.byIsbn(isbn) else app.catalog.byText(text.trim(), rows = 20)
+                SearchState.Done(records.filter { it.printedBook }.distinctBy { listOf(workKey(it), it.publisher, it.year) })
+            } catch (_: IOException) {
+                SearchState.Failed
+            }
+        }
+    }
+
+    fun add(record: CatalogRecord) { viewModelScope.launch { library.add(listOf(toBook(record))) } }
+    fun add(book: Book) { viewModelScope.launch { library.add(listOf(book)) } }
+    fun edit(book: Book) { viewModelScope.launch { library.edit(book) } }
+    fun setRead(book: Book, read: Boolean) { viewModelScope.launch { library.setRead(book.id, read) } }
+    fun delete(book: Book) { viewModelScope.launch { library.delete(book) } }
+
+    // --- Ebook e audiolibri
+
+    val find = MutableStateFlow(FindState())
+    private var findJob: Job? = null
+
+    fun find(title: String, author: String, format: Format = find.value.format) {
+        findJob?.cancel()
+        find.value = FindState(title, author, format, loading = title.isNotBlank())
+        if (title.isBlank()) return
+        findJob = viewModelScope.launch {
+            delay(600)
+            val finder = app.finder
+            val main = title.trim().substringBefore(": ")
+            val free = async { if (format == Format.AUDIOBOOK) source("LibriVox") { finder.libriVox(main, author) } else null }
+            val shop = async { source("Apple Books") { finder.apple(main, author, format) } }
+            val results = listOfNotNull(free.await(), shop.await())
+            find.update { it.copy(loading = false, sources = results) }
+        }
+    }
+
+    private suspend fun source(name: String, ask: suspend () -> List<Offer>) = SourceResult(
+        name,
+        try {
+            ask()
+        } catch (_: IOException) {
+            null
+        },
+    )
+}

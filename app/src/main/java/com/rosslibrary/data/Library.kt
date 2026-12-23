@@ -1,0 +1,63 @@
+package com.rosslibrary.data
+
+import com.rosslibrary.catalog.Classifier
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** I libri salvati sul telefono. Dewey e copertina arrivano dopo, senza far aspettare chi aggiunge. */
+class Library(
+    private val dao: BookDao,
+    private val classifier: Classifier,
+    private val coverDir: File,
+    private val scope: CoroutineScope,
+) {
+    val books = dao.all()
+    private val classifying = Mutex()
+
+    suspend fun add(books: List<Book>) {
+        dao.insert(books)
+        classifyPending()
+    }
+
+    suspend fun edit(book: Book) {
+        dao.update(book)
+        if (book.pending) classifyPending()
+    }
+
+    suspend fun setRead(id: Long, read: Boolean) = dao.setRead(id, read)
+
+    suspend fun delete(book: Book) {
+        dao.delete(book.id)
+        withContext(Dispatchers.IO) { book.coverFile?.let { File(coverDir, it).delete() } }
+    }
+
+    fun coverOf(book: Book): File? = book.coverFile?.let { File(coverDir, it) }
+
+    /** Completa i libri in attesa. Senza rete restano in attesa fino al prossimo avvio o alla prossima aggiunta. */
+    fun classifyPending() {
+        scope.launch {
+            classifying.withLock {
+                for (b in dao.pending()) {
+                    val r = try {
+                        classifier.classify(b.title, b.author, b.isbn, b.bid)
+                    } catch (_: IOException) {
+                        return@withLock
+                    }
+                    val cover = r.cover?.let { bytes ->
+                        withContext(Dispatchers.IO) {
+                            coverDir.mkdirs()
+                            "${b.id}.jpg".also { File(coverDir, it).writeBytes(bytes) }
+                        }
+                    }
+                    dao.classified(b.id, b.title, b.author, r.dewey?.code.orEmpty(), r.dewey?.label.orEmpty(), cover)
+                }
+            }
+        }
+    }
+}

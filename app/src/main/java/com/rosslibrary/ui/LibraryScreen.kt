@@ -1,0 +1,209 @@
+package com.rosslibrary.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rosslibrary.catalog.Dewey
+import com.rosslibrary.catalog.Words
+import com.rosslibrary.data.Book
+import java.io.File
+
+@Composable
+fun LibraryScreen(
+    books: List<Book>?, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit, onOpen: (Book) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        HeaderBar("Library", end = { IconAction(AppIcons.Plus, "Add books", onAdd) })
+        if (books == null) return
+        if (books.isEmpty()) {
+            Column(Modifier.fillMaxSize().padding(28.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                Text("Your shelves are empty", color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text(
+                    "Take a photo of a book, or of a whole shelf: the titles are read, looked up in the Italian library catalogue and put in order.",
+                    color = Yaru.TextSecondary, fontSize = 15.sp, textAlign = TextAlign.Center,
+                )
+                PrimaryButton("Photograph your books", icon = AppIcons.Camera, onClick = onPhoto)
+                FlatButton("Other ways to add", icon = AppIcons.Plus, onClick = onAdd)
+            }
+            return
+        }
+        val shelves = remember(books, query, filter) { shelves(books, query, filter) }
+        LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(14.dp)) {
+            item {
+                Field(query, "Search title or author", search = true) { query = it }
+                Segments(listOf("All", "To read", "Read"), filter, Modifier.padding(top = 12.dp)) { filter = it }
+            }
+            if (shelves.isEmpty()) item { Note("No books here.", Modifier.padding(top = 24.dp)) }
+            for ((shelf, content) in shelves) {
+                item(key = "shelf-$shelf") {
+                    Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp, start = 4.dp, end = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Folder()
+                        Text(
+                            shelf?.let { "${it}00 · ${Dewey.classes[it]}" } ?: "Not classified",
+                            Modifier.weight(1f).semantics { heading() }, color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                        )
+                        Text("${content.size}", color = Yaru.TextSecondary, fontSize = 14.sp)
+                    }
+                }
+                item(key = "books-$shelf") {
+                    ListCard {
+                        content.forEachIndexed { i, b ->
+                            if (i > 0) RowDivider()
+                            BookRow(b, coverOf(b), { onRead(b, !b.read) }) { onOpen(b) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Cartella di Yaru. */
+@Composable
+private fun Folder() = Box(Modifier.size(26.dp, 22.dp)) {
+    Box(Modifier.size(12.dp, 8.dp).background(Color(0xFFA93A12), RoundedCornerShape(3.dp)))
+    Box(Modifier.offset(y = 4.dp).size(26.dp, 18.dp).background(Yaru.Accent, RoundedCornerShape(3.dp)))
+}
+
+@Composable
+private fun BookRow(b: Book, cover: File?, onToggle: () -> Unit, onOpen: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Cover(b.title, b.author, cover)
+        TwoLines(b.title, joinDetails(b.author, b.dewey.ifEmpty { if (b.pending) "looking up the shelf…" else "" }), Modifier.weight(1f))
+        Box(Modifier.clickable(role = Role.Button, onClickLabel = if (b.read) "Mark as to read" else "Mark as read", onClick = onToggle).padding(horizontal = 8.dp, vertical = 12.dp)) {
+            Tag(if (b.read) "Read" else "To read", b.read)
+        }
+    }
+}
+
+/** Scaffali in ordine Dewey; i libri senza codice in fondo. */
+fun shelves(books: List<Book>, query: String, filter: Int): List<Pair<Int?, List<Book>>> {
+    val words = Words.tokens(query)
+    return books.filter { b -> filter == 0 || b.read == (filter == 2) }
+        .filter { b -> Words.fold("${b.title} ${b.author}").let { text -> words.all(text::contains) } }
+        .sortedWith(compareBy({ it.dewey }, { Words.significant(it.author).lastOrNull().orEmpty() }, { Words.fold(it.title) }))
+        .groupBy { Dewey.classOf(it.dewey) }.toList().sortedBy { it.first ?: 10 }
+}
+
+@Composable
+fun DetailScreen(
+    b: Book, cover: File?, onClose: () -> Unit, onRead: (Boolean) -> Unit, onEdit: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
+) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        HeaderBar("Book", start = { IconAction(AppIcons.Back, "Back", onClose) }, end = { IconAction(AppIcons.Edit, "Edit", onEdit) })
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(b.title, b.author, cover, large = true)
+                Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+                    Text(b.title, color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                    if (b.author.isNotEmpty()) Text(b.author, color = Yaru.Text, fontSize = 16.sp)
+                    Text(joinDetails(b.publisher, b.year), color = Yaru.TextSecondary, fontSize = 14.sp)
+                }
+            }
+            Segments(listOf("To read", "Read"), if (b.read) 1 else 0) { onRead(it == 1) }
+            ListCard {
+                val shelf = Dewey.classOf(b.dewey)
+                InfoRow("Shelf", shelf?.let { "${it}00 · ${Dewey.classes[it]}" } ?: "Not classified")
+                RowDivider()
+                InfoRow(
+                    "Dewey number",
+                    when {
+                        b.dewey.isNotEmpty() -> joinDetails(b.dewey, b.deweyLabel)
+                        b.pending -> "Not looked up yet: it needs a connection"
+                        else -> "Not in the catalogue. Tap the pencil to enter it."
+                    },
+                )
+                b.isbn?.let { RowDivider(); InfoRow("ISBN", it) }
+            }
+            PrimaryButton("Find ebook or audiobook", icon = AppIcons.Search, onClick = onFind)
+            FlatButton("Remove from library", icon = AppIcons.Trash) { confirm = true }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            { confirm = false }, containerColor = Yaru.Background,
+            title = { Text("Remove this book?") },
+            text = { Text("“${b.title}” will be removed from your library.") },
+            confirmButton = { TextButton({ confirm = false; onDelete() }) { Text("Remove", color = Yaru.AccentText) } },
+            dismissButton = { TextButton({ confirm = false }) { Text("Cancel", color = Yaru.Text) } },
+        )
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) = Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Text(label, color = Yaru.TextSecondary, fontSize = 13.sp)
+    Text(value, color = Yaru.Text, fontSize = 16.sp)
+}
+
+@Composable
+fun EditScreen(heading: String, start: Book, onClose: () -> Unit, onSave: (Book) -> Unit) {
+    var title by rememberSaveable { mutableStateOf(start.title) }
+    var author by rememberSaveable { mutableStateOf(start.author) }
+    var publisher by rememberSaveable { mutableStateOf(start.publisher) }
+    var year by rememberSaveable { mutableStateOf(start.year) }
+    var dewey by rememberSaveable { mutableStateOf(start.dewey) }
+    val code = dewey.trim().replace(',', '.')
+    val badDewey = code.isNotEmpty() && !Dewey.isValid(code)
+    Column(Modifier.fillMaxSize()) {
+        HeaderBar(heading, start = { IconAction(AppIcons.Back, "Back", onClose) })
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(10.dp)) {
+            Field(title, "Title") { title = it }
+            Field(author, "Author") { author = it }
+            Field(publisher, "Publisher") { publisher = it }
+            Field(year, "Year", number = true) { year = it }
+            Field(dewey, "Dewey number", number = true, error = if (badDewey) "Three digits, then a point: 853.914" else null) { dewey = it }
+            Note("Leave the Dewey number empty to have it looked up in the catalogue.")
+            PrimaryButton("Save", enabled = title.isNotBlank() && !badDewey) {
+                val t = title.trim()
+                val a = author.trim()
+                val changed = t != start.title || a != start.author
+                onSave(
+                    start.copy(
+                        title = t, author = a, publisher = publisher.trim(), year = year.trim(), dewey = code,
+                        deweyLabel = if (code == start.dewey) start.deweyLabel else "",
+                        pending = start.pending || changed || code.isEmpty(),
+                    ),
+                )
+            }
+        }
+    }
+}
