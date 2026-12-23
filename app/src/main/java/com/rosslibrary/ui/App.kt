@@ -140,7 +140,7 @@ fun App(model: AppViewModel) {
                     model.delete(book)
                 },
             )
-            screen == ABOUT -> AboutScreen(model.updates) { screen = NONE }
+            screen == ABOUT -> AboutScreen(model, hasBooks = !books.isNullOrEmpty()) { screen = NONE }
             photo != PhotoState.None -> PhotoScreen(
                 photo,
                 onClose = model::closePhoto, onRetry = model::retryPhoto, onNewPhoto = ::takePhoto,
@@ -150,7 +150,7 @@ fun App(model: AppViewModel) {
             else -> Column {
                 Box(Modifier.weight(1f)) {
                     if (page == 0) {
-                        LibraryScreen(books, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, update = update?.versionName.takeIf { model.updates.enabled }, onAbout = { screen = ABOUT }) {
+                        LibraryScreen(books, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, update = update?.versionName.takeIf { model.updates.enabled }, onAbout = { model.backupMessage.value = null; screen = ABOUT }) {
                             bookId = it.id
                             screen = DETAIL
                         }

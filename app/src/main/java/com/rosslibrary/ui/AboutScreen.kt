@@ -1,5 +1,9 @@
 package com.rosslibrary.ui
 
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,10 +31,12 @@ import com.rosslibrary.update.UpdateInfo
 import com.rosslibrary.update.UpdateManager
 import com.rosslibrary.update.UpdateState
 import java.text.DateFormat
+import java.time.LocalDate
 import java.util.Date
 
 @Composable
-fun AboutScreen(updates: UpdateManager, onClose: () -> Unit) {
+fun AboutScreen(model: AppViewModel, hasBooks: Boolean, onClose: () -> Unit) {
+    val updates = model.updates
     Column(Modifier.fillMaxSize()) {
         HeaderBar("About", start = { IconAction(AppIcons.Back, "Back", onClose) })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(14.dp), Arrangement.spacedBy(14.dp)) {
@@ -40,8 +46,32 @@ fun AboutScreen(updates: UpdateManager, onClose: () -> Unit) {
                     if (updates.enabled) Updates(updates) else Note("Test build: updates only work in the signed version downloaded from GitHub Releases.")
                 }
             }
+            BackupCard(model, hasBooks)
             Note("Catalogue: OPAC SBN. Covers and missing data: Open Library. Photos are read on the phone and never sent.")
             Note("Font: Ubuntu Sans, Ubuntu Font Licence 1.0.")
+        }
+    }
+}
+
+@Composable
+private fun BackupCard(model: AppViewModel, hasBooks: Boolean) {
+    val context = LocalContext.current
+    val message by model.backupMessage.collectAsStateWithLifecycle()
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(model::saveBackup) }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::restoreBackup) }
+    fun pick(open: () -> Unit) = try {
+        open()
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No file app found", Toast.LENGTH_LONG).show()
+    }
+    ListCard {
+        Column(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp)) {
+            Text("Backup", color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Note("Your books are only on this phone. Save them to a file, for example on Google Drive, so you can bring them back.")
+            message?.let { Text(it, Modifier.padding(horizontal = 4.dp), color = Yaru.AccentText, fontSize = 14.sp) }
+            PrimaryButton("Save a backup", enabled = hasBooks) { pick { save.launch("RossLibrary-${LocalDate.now()}.json") } }
+            // Alcune app di file non riconoscono il tipo JSON: si mostrano tutti e il contenuto si controlla dopo.
+            FlatButton("Restore a backup") { pick { restore.launch(arrayOf("*/*")) } }
         }
     }
 }

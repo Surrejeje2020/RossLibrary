@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.rosslibrary.RossLibraryApp
 import com.rosslibrary.catalog.CatalogRecord
 import com.rosslibrary.catalog.Isbn
+import com.rosslibrary.data.Backup
 import com.rosslibrary.data.Book
 import com.rosslibrary.find.Format
 import com.rosslibrary.find.Offer
@@ -15,6 +16,7 @@ import com.rosslibrary.photo.Found
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Una riga dell'elenco da confermare dopo una foto. */
 data class ReviewItem(val id: Int, val found: Found, val selected: Boolean, val owned: Boolean)
@@ -162,6 +165,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun edit(book: Book) { viewModelScope.launch { library.edit(book) } }
     fun setRead(book: Book, read: Boolean) { viewModelScope.launch { library.setRead(book.id, read) } }
     fun delete(book: Book) { viewModelScope.launch { library.delete(book) } }
+
+    // --- Copia di sicurezza
+
+    /** Esito dell'ultima copia o dell'ultimo ripristino, da mostrare all'utente. */
+    val backupMessage = MutableStateFlow<String?>(null)
+
+    fun saveBackup(uri: Uri) = backup("The backup was not saved. Try again, or choose another place.") {
+        val books = library.books.first()
+        // "wt": se si sovrascrive un file più lungo non deve restare la coda di quello vecchio.
+        val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("File not available")
+        out.use { it.write(Backup.write(books).toByteArray()) }
+        "Backup saved: ${count(books.size)}."
+    }
+
+    fun restoreBackup(uri: Uri) = backup("This file is not a RossLibrary backup, or it cannot be read. Your library has not changed.") {
+        val input = app.contentResolver.openInputStream(uri) ?: throw IOException("File not available")
+        val saved = Backup.read(input.use { it.readBytes() }.decodeToString())
+        val missing = Backup.missing(saved, library.books.first())
+        if (missing.isNotEmpty()) library.add(missing)
+        val present = saved.size - missing.size
+        "Restored: ${count(missing.size)}." + if (present > 0) " Already in your library: $present." else ""
+    }
+
+    private fun count(n: Int) = if (n == 1) "1 book" else "$n books"
+
+    private fun backup(failure: String, work: suspend () -> String) {
+        viewModelScope.launch {
+            backupMessage.value = "Working…"
+            backupMessage.value = try {
+                withContext(Dispatchers.IO) { work() }
+            } catch (_: IOException) {
+                failure
+            } catch (_: SecurityException) {
+                failure
+            }
+        }
+    }
 
     // --- Ebook e audiolibri
 

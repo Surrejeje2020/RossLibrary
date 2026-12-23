@@ -13,6 +13,10 @@ App Android personale per catalogare i propri libri come in biblioteca e trovarn
 
 Kotlin, Compose e Room, con il tema Yaru di RossWeather. Android 8 o successivo.
 
+## Copia di sicurezza
+
+Da **About** si salvano tutti i libri in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
+
 ## Compilare
 
 Serve l'SDK Android 37.2.
