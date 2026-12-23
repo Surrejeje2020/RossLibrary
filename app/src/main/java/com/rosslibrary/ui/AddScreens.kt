@@ -50,7 +50,7 @@ fun PhotoScreen(
             is PhotoState.Review -> {
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
                     item {
-                        Note(if (state.items.any { it.found.record != null }) "Check the titles, then add them. Tap “Change” to choose another one." else "The title was not recognised. Tap “Search” to look for it yourself.")
+                        Note(if (state.items.any { it.found.record != null }) "Check the titles, then add them. Tap “Change” to choose another book or the exact edition." else "The title was not recognised. Tap “Search” to look for it yourself.")
                         ListCard(Modifier.padding(top = 12.dp)) {
                             state.items.forEachIndexed { i, item ->
                                 if (i > 0) RowDivider()

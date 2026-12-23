@@ -53,6 +53,11 @@ class BookIdentifierTest {
         assertTrue(f.sure)
     }
 
+    @Test fun editionIsNotGuessed() = runTest {
+        val r = identify(h("George Orwell", 100, 50), h("1984", 200, 80)).single().record!!
+        assertEquals(listOf("1984", "", "", null), listOf(r.title, r.publisher, r.year, r.isbn))
+    }
+
     @Test fun oneMisreadWord() = runTest {
         val f = identify(h("ITALO CALVIN0", 100, 50), h("LE CITTÀ INVISIBILI", 200, 80)).single()
         assertEquals("Italo Calvino", f.record!!.author)
@@ -73,6 +78,11 @@ class BookIdentifierTest {
     @Test fun stackOfBooks() = runTest {
         val f = identify(h("Umberto Eco Il nome della rosa", 100, 40), h("Orwell 1984", 200, 40), h("Primo Levi Se questo è un uomo", 300, 40))
         assertEquals(setOf("Il nome della rosa", "1984", "Se questo è un uomo"), f.map { it.record?.title }.toSet())
+    }
+
+    @Test fun stackKeepsEachPublisherWithItsBook() = runTest {
+        val f = identify(h("PRIMO LEVI SE QUESTO È UN UOMO EINAUDI", 100, 40), h("Italo Calvino Le città invisibili MONDADORI", 200, 40))
+        assertEquals("Mondadori", f.single { it.record!!.author == "Italo Calvino" }.record!!.publisher)
     }
 
     @Test fun barcodeIgnoresTheBlurb() = runTest {

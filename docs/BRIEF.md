@@ -15,6 +15,11 @@
 - Testi dell'app in inglese, come RossWeather. Tema chiaro/scuro che segue il telefono.
 - Base tecnica come RossWeather: Kotlin, Compose, Room.
 
+## Prima versione (0.1.0)
+- Il codice a barre non ha uno scanner a parte: basta fotografare il retro del libro.
+- Provata in un emulatore Android 11 con foto generate al computer (scaffale, pila, copertina, codice a barre). Restano da provare foto vere, lo scatto dalla fotocamera, le copertine, Apple Books e i link di MLOL, Kobo, Audible, Storytel e Gutenberg.
+- Da fare: firma di release e aggiornamento dall'app come RossWeather, copia di sicurezza della libreria.
+
 ## Fonti provate il 23/12/2026
 
 | Fonte | Esito |

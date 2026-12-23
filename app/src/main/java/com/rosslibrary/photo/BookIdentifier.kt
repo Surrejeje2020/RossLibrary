@@ -69,14 +69,16 @@ class BookIdentifier(private val catalog: Catalog, private val isbnFallback: sus
 
         /** Trova un libro, toglie le sue righe e ricomincia: così una pila di libri dà più risultati. */
         private suspend fun region(lines: List<TextLine>): List<Found> {
-            val publishers = Words.publishersIn(lines.flatMap { Words.tokens(it.text) })
+            // Su una copertina l'editore è una riga a sé; in una pila sta sulla riga del suo libro.
+            val loosePublishers = publishersIn(lines.filter { Words.searchable(it.text).isEmpty() })
             var left = lines.filter { Words.searchable(it.text).isNotEmpty() }
             val found = mutableListOf<Found>()
             while (left.isNotEmpty() && found.size < MAX_PER_REGION) {
-                val hit = best(left, publishers)?.let { edition(it, publishers) } ?: break
-                if (!hit.sure && found.isNotEmpty()) break
-                val used = left.filter { explains(hit.record, it) }.ifEmpty { break }
-                found += Found(used.joinToString(" · ") { it.text }, hit.record, hit.sure)
+                val match = best(left) ?: break
+                if (!match.sure && found.isNotEmpty()) break
+                val used = left.filter { explains(match.record, it) }.ifEmpty { break }
+                val hit = edition(match, publishersIn(used).ifEmpty { loosePublishers })
+                found += Found(used.joinToString(" · ") { it.text }, hit.work(), hit.sure)
                 if (!hit.sure) break
                 left = left - used.toSet()
             }
@@ -87,21 +89,25 @@ class BookIdentifier(private val catalog: Catalog, private val isbnFallback: sus
             return found
         }
 
-        /** Se si legge l'editore ma la scheda trovata è di un altro, si cerca la sua edizione. */
+        private fun publishersIn(lines: List<TextLine>) = Words.publishersIn(lines.flatMap { Words.tokens(it.text) })
+
+        /** Se si legge l'editore, si cerca la sua edizione. */
         private suspend fun edition(hit: Match, publishers: List<String>): Match {
-            if (!hit.sure || hit.publisherRead || publishers.isEmpty()) return hit
+            if (!hit.sure || publishers.isEmpty()) return hit
             val book = (Words.searchable(mainTitle(hit.record.title)).take(3) + Words.searchable(hit.record.author).takeLast(1))
-            val records = coroutineScope { publishers.take(3).map { async { ask(book + it) } }.awaitAll() }.flatten()
-            return records.mapNotNull { Match.of(it, hit.seen, publishers) }.filter { it.sure && it.publisherRead }.maxOrNull()?.spelledLike(hit) ?: hit
+            fun known() = cache.values.flatten().filter { workKey(it) == workKey(hit.record) }
+            fun List<CatalogRecord>.published() = any { r -> Words.tokens(r.publisher).any { it in publishers } }
+            if (!known().published()) coroutineScope { publishers.take(3).map { async { ask(book + it) } }.awaitAll() }
+            return known().mapNotNull { Match.of(it, hit.seen, publishers) }.filter { it.sure && it.publisherRead }.maxOrNull()?.spelledLike(hit) ?: hit
         }
 
-        private suspend fun best(lines: List<TextLine>, publishers: List<String>): Match? {
+        private suspend fun best(lines: List<TextLine>): Match? {
             val seen = lines.flatMap { Words.tokens(it.text) }.distinct()
             var fallback: Match? = null
             // A blocchi di tre: poche richieste quando la prima basta, poca attesa quando non basta.
             for (batch in queries(lines).chunked(3)) {
                 val records = coroutineScope { batch.map { async { ask(it) } }.awaitAll() }.flatten()
-                val matches = records.mapNotNull { Match.of(it, seen, publishers) }
+                val matches = records.mapNotNull { Match.of(it, seen, emptyList()) }
                 val top = matches.maxOrNull() ?: continue
                 val match = matches.firstOrNull { it.authorExact }?.let(top::spelledLike) ?: top
                 if (match.sure) return match
@@ -126,6 +132,12 @@ class BookIdentifier(private val catalog: Catalog, private val isbnFallback: sus
         private val score: Double,
     ) : Comparable<Match> {
         override fun compareTo(other: Match) = compareValuesBy(this, other, { it.sure }, { it.score }, { it.record.year })
+
+        /**
+         * Copertine e dorsi dicono quale opera è, non quale edizione: l'editore resta solo se si legge,
+         * anno e ISBN sarebbero inventati.
+         */
+        fun work() = record.copy(publisher = if (publisherRead) record.publisher else "", year = "", isbn = null)
 
         /** Stessa scheda, con l'autore scritto come nell'altra se qui è un refuso ("Rowiling"). */
         fun spelledLike(other: Match): Match =
