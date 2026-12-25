@@ -29,7 +29,7 @@ class BackupTest {
     @Test fun twoEqualCopiesAreBothRestored() = assertEquals(2, Backup.missing(listOf(levi, levi), emptyList()).size)
 
     @Test fun otherFilesAreRefused() {
-        for (bad in listOf("", "ciao", "[]", "{}", """{"app":"Altro","format":1,"books":[]}""", """{"app":"RossLibrary","format":2,"books":[]}""", Backup.write(listOf(eco)).dropLast(20))) {
+        for (bad in listOf("", "ciao", "[]", "{}", """{"app":"Altro","format":1,"books":[]}""", """{"app":"RossLibrary","format":3,"books":[]}""", Backup.write(listOf(eco)).dropLast(20))) {
             assertTrue(bad, runCatching { Backup.read(bad) }.exceptionOrNull() is IOException)
         }
     }

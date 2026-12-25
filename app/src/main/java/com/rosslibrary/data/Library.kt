@@ -28,7 +28,7 @@ class Library(
     private val aboutQueue = Mutex()
 
     suspend fun add(books: List<Book>) {
-        dao.insert(books)
+        dao.add(books)
         classifyPending()
     }
 
@@ -64,6 +64,13 @@ class Library(
             delay(ABOUT_PAUSE_MS)
         }
     }
+
+    /** Dalla lista dei desideri alla libreria. */
+    suspend fun bought(id: Long) = dao.bought(id, System.currentTimeMillis())
+
+    suspend fun setRating(id: Long, rating: Int) = dao.setRating(id, rating)
+
+    suspend fun setNotes(id: Long, notes: String) = dao.setNotes(id, notes)
 
     suspend fun setRead(id: Long, read: Boolean) = dao.setRead(id, read)
 

@@ -43,6 +43,7 @@ class CatalogTest {
     }
 
     @Test fun recordTexts() {
+        assertEquals(SbnText.Title("Maschere per un massacro", "Paolo Rumiz"), SbnText.title("Maschere per un massacro /Paolo Rumiz"))
         assertEquals("L'isola di Arturo", SbnText.title("L' isola di Arturo / Elsa Morante").title)
         assertEquals(SbnText.Title("Il nome della rosa", "Umberto Eco"), SbnText.title("il nome della rosa / di Umberto Eco ; a cura di Tizio"))
         assertEquals("Primo Levi", SbnText.author("Levi, Primo <1919-1987>"))

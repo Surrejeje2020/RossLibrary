@@ -46,4 +46,11 @@
 
 1. **0.4.0, trama e parole chiave (fatta).** Nella pagina del libro, una scheda con la quarta di copertina e gli hashtag, modificabili. Fonti provate: Apple Books per la quarta in italiano (8 libri su 9; da qui a volte rifiuta le richieste con 403), Open Library per gli argomenti (in inglese, da ripulire), voce Dewey.
 2. **0.5.0, il libraio (fatta).** Terza pagina accanto a Library e Find: si scrive un argomento e si ottengono i libri propri non ancora letti su quel tema e libri nuovi, senza quelli già posseduti. Esempio: Jugoslavia. È un'IA che parte dal catalogo e da quello che si scrive. Per ora l'utente ha scelto la versione gratuita: la domanda passa all'app Claude. L'IA dentro l'app, con chiave a consumo, resta possibile più avanti.
-3. **Dopo.** Suggerimenti a partire da alcuni libri selezionati nella libreria.
+3. **0.6.0 (fatta).** Lista dei desideri, consigli a partire da libri scelti, voto e note.
+
+Chieste dall'utente per le versioni seguenti, in quest'ordine se non dice altro:
+
+1. Backup automatico, per esempio ogni settimana, in una cartella scelta dall'utente.
+2. Prestiti: a chi e da quando.
+3. "Ce l'ho già?": dal codice a barre, in libreria, dire subito se il libro è già in casa.
+4. Statistiche: letti per anno, scaffali più e meno letti.

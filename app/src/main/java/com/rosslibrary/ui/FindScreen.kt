@@ -28,7 +28,7 @@ import com.rosslibrary.find.Finder
 import com.rosslibrary.find.Format
 
 @Composable
-fun FindScreen(model: AppViewModel, books: List<Book>, onOpen: (String) -> Unit) {
+fun FindScreen(model: AppViewModel, books: List<Book>, wishes: List<Book>, onOpen: (String) -> Unit) {
     val s by model.find.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Find")
@@ -39,10 +39,11 @@ fun FindScreen(model: AppViewModel, books: List<Book>, onOpen: (String) -> Unit)
                 Segments(listOf("Ebook", "Audiobook"), s.format.ordinal, Modifier.padding(top = 12.dp)) { model.find(s.title, s.author, Format.entries[it]) }
             }
             if (s.title.isBlank()) {
-                if (books.isEmpty()) item { Note("Type a title to see where to get it as an ebook or audiobook.", Modifier.padding(top = 18.dp)) } else item {
-                    Heading("From your library")
+                if (books.isEmpty() && wishes.isEmpty()) item { Note("Type a title to see where to get it as an ebook or audiobook.", Modifier.padding(top = 18.dp)) }
+                for ((heading, list) in listOf("From your wishlist" to wishes, "From your library" to books)) if (list.isNotEmpty()) item {
+                    Heading(heading)
                     ListCard {
-                        books.sortedBy { it.title }.forEachIndexed { i, b ->
+                        list.sortedBy { it.title }.forEachIndexed { i, b ->
                             if (i > 0) RowDivider()
                             TwoLines(b.title, b.author, Modifier.fillMaxWidth().clickable { model.find(b.title.substringBefore(": "), b.author) }.padding(horizontal = 14.dp, vertical = 12.dp))
                         }

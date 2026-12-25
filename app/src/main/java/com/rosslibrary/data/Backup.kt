@@ -9,7 +9,9 @@ import kotlinx.serialization.json.Json
 /** Copia di sicurezza in JSON leggibile. Le copertine non ci sono: dopo il ripristino si riscaricano. */
 object Backup {
     private const val APP = "RossLibrary"
-    private const val FORMAT = 1
+
+    /** 2: anche la lista dei desideri. Le versioni che non la conoscono metterebbero i desideri fra i libri. */
+    private const val FORMAT = 2
 
     @Serializable
     private data class FileDto(val app: String = "", val format: Int = 0, val books: List<BookDto> = emptyList())
@@ -29,12 +31,15 @@ object Backup {
         val blurb: String = "",
         val blurbSource: String = "",
         val tags: List<String> = emptyList(),
+        val wished: Boolean = false,
+        val rating: Int = 0,
+        val notes: String = "",
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
     fun write(books: List<Book>): String = json.encodeToString(
-        FileDto(APP, FORMAT, books.map { BookDto(it.title, it.author, it.publisher, it.year, it.isbn, it.bid, it.dewey, it.deweyLabel, it.read, it.addedAt, it.blurb, it.blurbSource, it.tagList()) }),
+        FileDto(APP, FORMAT, books.map { BookDto(it.title, it.author, it.publisher, it.year, it.isbn, it.bid, it.dewey, it.deweyLabel, it.read, it.addedAt, it.blurb, it.blurbSource, it.tagList(), it.wished, it.rating, it.notes) }),
     )
 
     /** Un file di altro tipo, rovinato o di una versione futura è una [IOException]: la libreria non viene toccata. */
@@ -52,14 +57,16 @@ object Backup {
                 dewey = it.dewey, deweyLabel = it.deweyLabel, read = it.read, addedAt = it.addedAt,
                 blurb = it.blurb, blurbSource = it.blurbSource, tags = it.tags.joinToString("\n"),
                 aboutPending = it.blurb.isEmpty() && it.tags.isEmpty(),
+                wished = it.wished, rating = it.rating.coerceIn(0, 5), notes = it.notes,
             )
         }
     }
 
     /** I libri della copia che non sono già in libreria. Quelli presenti restano come sono. */
     fun missing(backup: List<Book>, library: List<Book>): List<Book> {
-        val present = library.map(::key).toSet()
-        return backup.filter { key(it) !in present }
+        val present = library.filter { !it.wished }.map(::key).toSet()
+        val works = library.map { workKey(it.title, it.author) }.toSet()
+        return backup.filter { if (it.wished) workKey(it.title, it.author) !in works else key(it) !in present }
     }
 
     /** Due edizioni diverse della stessa opera sono due libri. */

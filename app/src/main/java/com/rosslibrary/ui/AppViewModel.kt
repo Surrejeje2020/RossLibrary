@@ -13,6 +13,7 @@ import com.rosslibrary.data.Backup
 import com.rosslibrary.data.Book
 import com.rosslibrary.find.Format
 import com.rosslibrary.find.Offer
+import com.rosslibrary.find.Wishes
 import com.rosslibrary.photo.BookIdentifier.Companion.workKey
 import com.rosslibrary.photo.Found
 import java.io.File
@@ -21,6 +22,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,13 +34,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Una riga dell'elenco da confermare dopo una foto. */
-data class ReviewItem(val id: Int, val found: Found, val selected: Boolean, val owned: Boolean)
+data class ReviewItem(val id: Int, val found: Found, val selected: Boolean, val owned: Boolean, val wished: Boolean = false)
 
+/** [fromText]: i libri vengono da un testo, per esempio la risposta di Claude, e vanno nella lista dei desideri. */
 sealed interface PhotoState {
-    data object None : PhotoState
-    data class Working(val step: String) : PhotoState
-    data class Failed(val message: String) : PhotoState
-    data class Review(val items: List<ReviewItem>) : PhotoState
+    val fromText: Boolean
+
+    data object None : PhotoState { override val fromText = false }
+    data class Working(val step: String, override val fromText: Boolean = false) : PhotoState
+    data class Failed(val message: String, override val fromText: Boolean = false) : PhotoState
+    data class Review(val items: List<ReviewItem>, override val fromText: Boolean = false) : PhotoState
 }
 
 sealed interface SearchState {
@@ -74,7 +80,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val updates = this.app.updates
 
     /** Null finché l'elenco non è stato letto. */
-    val books = library.books.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val everything = library.books.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // --- Foto
 
@@ -94,7 +100,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (found.isEmpty()) {
                     PhotoState.Failed("No text found. Get closer, avoid glare, or photograph the barcode on the back.")
                 } else {
-                    val owned = ownedKeys()
+                    val owned = known()
                     PhotoState.Review(found.mapIndexed { i, f -> item(i, f, owned) })
                 }
             } catch (e: CancellationException) {
@@ -109,6 +115,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun retryPhoto() { lastPhoto?.let(::readPhoto) }
 
+    /** Libri consigliati, scritti "Titolo | Autore": si cercano nel catalogo e si scelgono come quelli di una foto. */
+    fun readAnswer(text: String) {
+        photoJob?.cancel()
+        val lines = Wishes.parse(text)
+        if (lines.isEmpty()) {
+            photo.value = PhotoState.Failed("No list of books in this text. Copy Claude’s whole answer, down to the last lines, and paste it again.", fromText = true)
+            return
+        }
+        photoJob = viewModelScope.launch {
+            photo.value = PhotoState.Working("Looking up the catalogue…", fromText = true)
+            photo.value = try {
+                val found = coroutineScope {
+                    lines.map { l -> async { Found("${l.title}, ${l.author}", Wishes.find(app.catalog, l), sure = true) } }.awaitAll()
+                }
+                val known = known()
+                PhotoState.Review(found.mapIndexed { i, f -> item(i, f, known).let { it.copy(selected = it.selected && f.record != null && !it.wished) } }, fromText = true)
+            } catch (_: IOException) {
+                PhotoState.Failed("The catalogue did not answer. Check your connection and paste the answer again.", fromText = true)
+            }
+        }
+    }
+
+    /** Testo arrivato con "Condividi" da un'altra app, finché la schermata non lo prende. */
+    val sharedText = MutableStateFlow<String?>(null)
+
     fun closePhoto() {
         photoJob?.cancel()
         photo.value = PhotoState.None
@@ -116,11 +147,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         File(app.cacheDir, "photos").listFiles()?.forEach { it.delete() }
     }
 
-    private suspend fun ownedKeys() = library.books.first().map { workKey(it.title, it.author) }.toSet()
+    /** Opere già presenti: vero se sono in casa, falso se sono solo desiderate. */
+    private suspend fun known(): Map<String, Boolean> =
+        library.books.first().sortedBy { !it.wished }.associate { workKey(it.title, it.author) to !it.wished }
 
-    private fun item(id: Int, f: Found, owned: Set<String>): ReviewItem {
-        val has = f.record?.let { workKey(it) in owned } ?: false
-        return ReviewItem(id, f, selected = f.sure && !has, owned = has)
+    private fun item(id: Int, f: Found, known: Map<String, Boolean>): ReviewItem {
+        val has = f.record?.let { known[workKey(it)] }
+        return ReviewItem(id, f, selected = f.sure && has != true, owned = has == true, wished = has == false)
     }
 
     fun toggle(id: Int) = review { items -> items.map { if (it.id == id && it.found.record != null) it.copy(selected = !it.selected) else it } }
@@ -128,7 +161,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** L'utente ha scelto un'altra scheda per una riga della foto. */
     fun replace(id: Int, record: CatalogRecord) {
         viewModelScope.launch {
-            val owned = ownedKeys()
+            val owned = known()
             review { items ->
                 items.map { if (it.id == id) item(id, it.found.copy(record = record, sure = true), owned).copy(selected = true) else it }
             }
@@ -136,11 +169,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun review(change: (List<ReviewItem>) -> List<ReviewItem>) =
-        photo.update { if (it is PhotoState.Review) PhotoState.Review(change(it.items)) else it }
+        photo.update { if (it is PhotoState.Review) it.copy(items = change(it.items)) else it }
 
-    fun addSelected() {
+    fun addSelected(wished: Boolean = false) {
         val items = (photo.value as? PhotoState.Review)?.items ?: return
-        val books = items.filter { it.selected }.mapNotNull { i -> i.found.record?.let { toBook(it, i.found.isbn) } }
+        val books = items.filter { it.selected }.mapNotNull { i -> i.found.record?.let { toBook(it, i.found.isbn).copy(wished = wished) } }
         closePhoto()
         viewModelScope.launch { library.add(books) }
     }
@@ -172,8 +205,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun add(record: CatalogRecord) { viewModelScope.launch { library.add(listOf(toBook(record))) } }
-    fun add(book: Book) { viewModelScope.launch { library.add(listOf(book)) } }
+    /** Esito dell'aggiunta di un desiderio, da mostrare all'utente. */
+    val message = MutableStateFlow<String?>(null)
+
+    fun add(record: CatalogRecord, wished: Boolean = false) = add(toBook(record).copy(wished = wished))
+    fun add(book: Book) {
+        viewModelScope.launch {
+            if (book.wished) message.value = when (known()[workKey(book.title, book.author)]) {
+                true -> "You already own this book"
+                false -> "Already on your wishlist"
+                null -> "Added to your wishlist"
+            }
+            library.add(listOf(book))
+        }
+    }
+
+    fun bought(book: Book) { viewModelScope.launch { library.bought(book.id) } }
+    fun setRating(book: Book, rating: Int) { viewModelScope.launch { library.setRating(book.id, rating) } }
+    fun setNotes(book: Book, notes: String) { viewModelScope.launch { library.setNotes(book.id, notes) } }
     fun edit(book: Book) { viewModelScope.launch { library.edit(book) } }
     fun setRead(book: Book, read: Boolean) { viewModelScope.launch { library.setRead(book.id, read) } }
     fun delete(book: Book) { viewModelScope.launch { library.delete(book) } }

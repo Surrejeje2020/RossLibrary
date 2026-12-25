@@ -45,15 +45,14 @@ import java.io.File
 
 @Composable
 fun LibraryScreen(
-    books: List<Book>?, query: String, onQuery: (String) -> Unit, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit,
+    books: List<Book>?, wishes: List<Book>, filter: Int, onFilter: (Int) -> Unit, query: String, onQuery: (String) -> Unit, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit, onBought: (Book) -> Unit,
     update: String?, onAbout: () -> Unit, onOpen: (Book) -> Unit,
 ) {
-    var filter by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Library", start = { IconAction(AppIcons.Info, "About", onAbout) }, end = { IconAction(AppIcons.Plus, "Add books", onAdd) })
         if (update != null) PrimaryButton("Version $update is available", Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp), onClick = onAbout)
         if (books == null) return
-        if (books.isEmpty()) {
+        if (books.isEmpty() && wishes.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(28.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 Text("Your shelves are empty", color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                 Text(
@@ -65,13 +64,20 @@ fun LibraryScreen(
             }
             return
         }
-        val shelves = remember(books, query, filter) { shelves(books, query, filter) }
+        val shelves = remember(books, wishes, query, filter) { if (filter == WISHLIST) shelves(wishes, query, 0) else shelves(books, query, filter) }
         LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(14.dp)) {
             item {
                 Field(query, "Title, author or keyword", search = true, onChange = onQuery)
-                Segments(listOf("All", "To read", "Read"), filter, Modifier.padding(top = 12.dp)) { filter = it }
+                Segments(listOf("All", "To read", "Read", "Wishlist"), filter, Modifier.padding(top = 12.dp), onFilter)
             }
-            if (shelves.isEmpty()) item { Note("No books here.", Modifier.padding(top = 24.dp)) }
+            if (shelves.isEmpty()) item {
+                if (filter == WISHLIST && wishes.isEmpty()) {
+                    Column(Modifier.padding(top = 24.dp), Arrangement.spacedBy(14.dp)) {
+                        Note("Books you would like to have. Search the catalogue, photograph one in a bookshop, or bring in the ones Claude suggests from the Librarian page.")
+                        PrimaryButton("Add a book you want", icon = AppIcons.Plus, onClick = onAdd)
+                    }
+                } else Note("No books here.", Modifier.padding(top = 24.dp))
+            }
             for ((shelf, content) in shelves) {
                 item(key = "shelf-$shelf") {
                     Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp, start = 4.dp, end = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -87,7 +93,7 @@ fun LibraryScreen(
                     ListCard {
                         content.forEachIndexed { i, b ->
                             if (i > 0) RowDivider()
-                            BookRow(b, coverOf(b), { onRead(b, !b.read) }) { onOpen(b) }
+                            BookRow(b, coverOf(b), { if (b.wished) onBought(b) else onRead(b, !b.read) }) { onOpen(b) }
                         }
                     }
                 }
@@ -95,6 +101,9 @@ fun LibraryScreen(
         }
     }
 }
+
+/** Quarta voce del filtro. */
+const val WISHLIST = 3
 
 /** Cartella di Yaru. */
 @Composable
@@ -107,9 +116,9 @@ private fun Folder() = Box(Modifier.size(26.dp, 22.dp)) {
 private fun BookRow(b: Book, cover: File?, onToggle: () -> Unit, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Cover(b.title, b.author, cover)
-        TwoLines(b.title, joinDetails(b.author, b.dewey.ifEmpty { if (b.pending) "looking up the shelf…" else "" }), Modifier.weight(1f))
-        Box(Modifier.clickable(role = Role.Button, onClickLabel = if (b.read) "Mark as to read" else "Mark as read", onClick = onToggle).padding(horizontal = 8.dp, vertical = 12.dp)) {
-            Tag(if (b.read) "Read" else "To read", b.read)
+        TwoLines(b.title, joinDetails(b.author, b.dewey.ifEmpty { if (b.pending) "looking up the shelf…" else "" }, if (b.rating > 0 && b.read) "${b.rating}/5" else ""), Modifier.weight(1f))
+        Box(Modifier.clickable(role = Role.Button, onClickLabel = if (b.wished) "Move to library" else if (b.read) "Mark as to read" else "Mark as read", onClick = onToggle).padding(horizontal = 8.dp, vertical = 12.dp)) {
+            Tag(if (b.wished) "I have it" else if (b.read) "Read" else "To read", b.read)
         }
     }
 }
@@ -125,7 +134,7 @@ fun shelves(books: List<Book>, query: String, filter: Int): List<Pair<Int?, List
 
 @Composable
 fun DetailScreen(
-    b: Book, cover: File?, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
+    b: Book, cover: File?, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onBought: () -> Unit, onRating: (Int) -> Unit, onNotes: () -> Unit, onSimilar: () -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -144,7 +153,9 @@ fun DetailScreen(
                 about()
                 return@Column
             }
-            Segments(listOf("To read", "Read"), if (b.read) 1 else 0) { onRead(it == 1) }
+            if (b.wished) PrimaryButton("I have it: move to library", icon = AppIcons.Library, onClick = onBought)
+            else Segments(listOf("To read", "Read"), if (b.read) 1 else 0) { onRead(it == 1) }
+            MineCard(b, onRating, onNotes)
             ListCard {
                 val shelf = Dewey.classOf(b.dewey)
                 InfoRow("Shelf", shelf?.let { "${it}00 · ${Dewey.classes[it]}" } ?: "Not classified")
@@ -163,14 +174,15 @@ fun DetailScreen(
             else FlatButton("Change shelf", icon = AppIcons.Library, onClick = onShelf)
             FlatButton(if (b.publisher.isEmpty()) "Choose publisher and edition" else "Change edition", icon = AppIcons.Edit, onClick = onEdition)
             PrimaryButton("Find ebook or audiobook", icon = AppIcons.Search, onClick = onFind)
-            FlatButton("Remove from library", icon = AppIcons.Trash) { confirm = true }
+            if (!b.wished) FlatButton("Find something like this", icon = AppIcons.Chat, onClick = onSimilar)
+            FlatButton(if (b.wished) "Remove from wishlist" else "Remove from library", icon = AppIcons.Trash) { confirm = true }
         }
     }
     if (confirm) {
         AlertDialog(
             { confirm = false }, containerColor = Yaru.Background,
             title = { Text("Remove this book?") },
-            text = { Text("“${b.title}” will be removed from your library.") },
+            text = { Text("“${b.title}” will be removed from your ${if (b.wished) "wishlist" else "library"}.") },
             confirmButton = { TextButton({ confirm = false; onDelete() }) { Text("Remove", color = Yaru.AccentText) } },
             dismissButton = { TextButton({ confirm = false }) { Text("Cancel", color = Yaru.Text) } },
         )

@@ -94,7 +94,8 @@ object SbnText {
     data class Title(val title: String, val responsibility: String)
 
     fun title(raw: String): Title {
-        val s = clean(raw)
+        // Alcune schede scrivono "titolo /Paolo Rumiz", senza lo spazio dopo la barra.
+        val s = clean(raw).replace(Regex(" /(?=\\p{Lu})"), " / ")
         val main = s.substringBefore(" / ").trim(' ', ';', ':', ',')
         // Dopo la barra: "Umberto Eco ; traduzione di ...". Interessa solo il primo nome.
         val who = s.substringAfter(" / ", "").substringBefore(" ; ").substringBefore(" [").trim()

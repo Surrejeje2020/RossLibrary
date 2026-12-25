@@ -35,5 +35,8 @@ object AppIcons {
     val Edit = line("edit", "M4 20l1-4L16.5 4.5l3 3L8 19l-4 1z")
     val Trash = line("trash", "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3")
     val Chat = line("chat", "M4 5h16v11h-8l-4.5 4V16H4z")
+    private const val STAR = "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.8l-5.3 2.9 1.1-5.9L3.5 9.7l5.9-.8z"
+    val Star = line("star", STAR)
+    val StarFull: ImageVector = ImageVector.Builder("star-full", 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes(STAR), fill = SolidColor(Color.Black)).build()
     val Library = line("library", "M4 4h4v15H4zM8 7h4v12H8zM13.5 7.8l3.8-1.2 3.6 11.4-3.8 1.2zM3 22h18")
 }

@@ -135,6 +135,6 @@ object Tags {
         "appena", "almeno", "insieme", "intorno", "accanto", "davanti", "dunque", "finche", "poiche", "affinche", "sebbene", "tuttavia", "infatti", "soprattutto", "persino",
         "tutto", "tutta", "tutti", "tutte", "senza", "secondo", "seconda", "verso", "molto", "molti", "molte", "troppo", "tanto", "tanti", "nuovo", "nuova", "nuovi", "nuove",
         "maniera", "volta", "volte", "giorno", "giorni", "momento", "sempre", "adesso", "allora", "all'interno", "interno", "parole", "parola", "mondo", "persone", "persona",
-        "interne", "interni", "storico", "storica", "decide", "riesce", "ritrova", "scopre", "comincia", "continua", "rimane", "attuale", "diversi", "diverse", "vecchio", "vecchia", "giovane", "giovani", "uomini",
+        "interne", "interni", "storico", "storica", "volume", "volumi", "meglio", "peggio", "davvero", "narrazione", "capitolo", "capitoli", "raccolta", "decide", "riesce", "ritrova", "scopre", "comincia", "continua", "rimane", "attuale", "diversi", "diverse", "vecchio", "vecchia", "giovane", "giovani", "uomini",
     )
 }

@@ -15,7 +15,9 @@ Android 8 o successivo. I testi dell'app sono in inglese. Kotlin, Compose e Room
 - **Foto → catalogo**: si fotografa una copertina, uno scaffale di dorsi, una pila o il codice a barre sul retro. I titoli trovati nel catalogo OPAC SBN compaiono in un elenco da confermare. Si può anche cercare nel catalogo o aggiungere un libro a mano.
 - **Scheda del libro**: scaffale, edizione, quarta di copertina e parole chiave, tutto modificabile.
 - **Find**: audiolibri su LibriVox, ebook e audiolibri su Apple Books con il prezzo, e link alla ricerca di Project Gutenberg, MLOL, Kobo, Audible e Storytel.
-- **Librarian**: si scrive che cosa si vorrebbe leggere e si ricevono proposte fra i propri libri e, con l'app Claude, fra quelli nuovi.
+- **Librarian**: si scrive che cosa si vorrebbe leggere e si ricevono proposte fra i propri libri e, con l'app Claude, fra quelli nuovi. Si può partire da libri scelti.
+- **Wishlist**: i libri che si vorrebbero avere, controllati nel catalogo.
+- **Voto e note** personali per ogni libro.
 - **Copia di sicurezza** della libreria in un file.
 
 ## Dati e privacy
@@ -32,11 +34,17 @@ La scheda **Back cover** di un libro mostra la quarta, da Apple Books in italian
 
 ## Il libraio
 
-Nella pagina **Librarian** si scrive che cosa si vorrebbe leggere. L'app mostra subito i propri libri non letti che c'entrano (ricerca sul telefono, per parole con la stessa radice). **Ask Claude** apre l'app Claude con una domanda già pronta, che contiene la richiesta e il catalogo: titoli, autori, parole chiave, letto o no. Non serve una chiave API; l'invio lo decide l'utente nell'app Claude. Se l'app manca si apre il menu Condividi, e **Copy the question** copia il testo. I titoli nuovi proposti da Claude non vengono controllati dall'app.
+Nella pagina **Librarian** si scrive che cosa si vorrebbe leggere. L'app mostra subito i propri libri non letti che c'entrano (ricerca sul telefono, per parole con la stessa radice). **Ask Claude** apre l'app Claude con una domanda già pronta, che contiene la richiesta e il catalogo: titoli, autori, parole chiave, voti, note, letto o no, e la lista dei desideri. Non serve una chiave API; l'invio lo decide l'utente nell'app Claude. Se l'app manca si apre il menu Condividi, e **Copy the question** copia il testo. **Start from books you own**, o **Find something like this** nella scheda di un libro, fanno partire la richiesta da libri scelti.
+
+La domanda chiede a Claude di chiudere con i libri nuovi, uno per riga, nella forma `Titolo | Autore`. Copiata la risposta, **Paste Claude's answer** cerca quei libri in OPAC SBN e propone di metterli nella lista dei desideri; quelli che il catalogo non conosce sono segnalati, perché potrebbero non esistere. Lo stesso vale per un testo mandato all'app con Condividi; un titolo solo apre la ricerca nel catalogo.
+
+## Lista dei desideri, voti e note
+
+I desideri stanno nel filtro **Wishlist** della Library, separati dai libri posseduti. **I have it** li sposta in libreria con le note già scritte; lo stesso succede aggiungendo il libro in un altro modo, per esempio con una foto. I libri letti hanno un voto da 1 a 5; toccando di nuovo lo stesso voto si toglie. Le note si possono scrivere anche sui desideri.
 
 ## Copia di sicurezza
 
-Da **About** si salvano tutti i libri, con quarte e parole chiave, in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
+Da **About** si salvano tutti i libri, con quarte, parole chiave, voti, note e lista dei desideri, in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
 
 ## Compilare
 
@@ -86,6 +94,7 @@ In locale: `scripts/release.sh` con un file `keystore.properties` (`storeFile`, 
 
 | Versione | Novità |
 |---|---|
+| [0.6.0](note-di-rilascio/0.6.0.md) | Lista dei desideri, consigli da libri scelti, voti e note |
 | [0.5.0](note-di-rilascio/0.5.0.md) | Il libraio, anche con l'app Claude |
 | [0.4.0](note-di-rilascio/0.4.0.md) | Quarta di copertina e parole chiave |
 | [0.3.0](note-di-rilascio/0.3.0.md) | Proposte di scaffale, scelta dell'edizione |

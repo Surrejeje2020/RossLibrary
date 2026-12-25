@@ -11,7 +11,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Update
+import com.rosslibrary.find.Wishes
 import com.rosslibrary.photo.BookIdentifier.Companion.workKey
 import kotlinx.coroutines.flow.Flow
 
@@ -39,6 +41,11 @@ data class Book(
     @ColumnInfo(defaultValue = "") val tags: String = "",
     /** Vero finché quarta e parole chiave non sono state cercate. */
     @ColumnInfo(defaultValue = "1") val aboutPending: Boolean = true,
+    /** Nella lista dei desideri: il libro non è ancora in casa. */
+    @ColumnInfo(defaultValue = "0") val wished: Boolean = false,
+    /** Da 1 a 5; zero: nessun voto. */
+    @ColumnInfo(defaultValue = "0") val rating: Int = 0,
+    @ColumnInfo(defaultValue = "") val notes: String = "",
 ) {
     fun tagList(): List<String> = tags.split('\n').filter { it.isNotEmpty() }
 
@@ -54,6 +61,9 @@ interface BookDao {
     @Query("SELECT * FROM books")
     fun all(): Flow<List<Book>>
 
+    @Query("SELECT * FROM books")
+    suspend fun list(): List<Book>
+
     @Query("SELECT * FROM books WHERE pending = 1")
     suspend fun pending(): List<Book>
 
@@ -66,6 +76,22 @@ interface BookDao {
 
     @Update
     suspend fun update(book: Book)
+
+    @Transaction
+    suspend fun add(incoming: List<Book>) {
+        val change = Wishes.merge(list(), incoming)
+        insert(change.insert)
+        change.update.forEach { update(it) }
+    }
+
+    @Query("UPDATE books SET wished = 0, addedAt = :now WHERE id = :id")
+    suspend fun bought(id: Long, now: Long)
+
+    @Query("UPDATE books SET rating = :rating WHERE id = :id")
+    suspend fun setRating(id: Long, rating: Int)
+
+    @Query("UPDATE books SET notes = :notes WHERE id = :id")
+    suspend fun setNotes(id: Long, notes: String)
 
     @Query("UPDATE books SET read = :read WHERE id = :id")
     suspend fun setRead(id: Long, read: Boolean)
@@ -105,7 +131,7 @@ interface BookDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [Book::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
+@Database(entities = [Book::class], version = 3, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 

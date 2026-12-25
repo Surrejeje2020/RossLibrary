@@ -35,20 +35,40 @@ private const val CLAUDE = "com.anthropic.claude"
 
 /** Il libraio: prima i propri libri non letti, poi la domanda all'app Claude. */
 @Composable
-fun LibrarianScreen(books: List<Book>, request: String, onRequest: (String) -> Unit, coverOf: (Book) -> File?, onOpen: (Book) -> Unit) {
+fun LibrarianScreen(
+    books: List<Book>, wishes: List<Book>, request: String, onRequest: (String) -> Unit, chosen: List<Book>, onChoose: () -> Unit, onDrop: (Book) -> Unit,
+    onPaste: (String) -> Unit, coverOf: (Book) -> File?, onOpen: (Book) -> Unit,
+) {
     val context = LocalContext.current
-    val own = remember(books, request) { Librarian.own(books, request) }
+    val own = remember(books, request, chosen) { Librarian.own(books, request, chosen) }
+    fun question() = Librarian.question(books + wishes, request, chosen)
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Librarian")
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(12.dp)) {
             Text("What would you like to read next?", Modifier.semantics { heading() }, color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp)
             Field(request, "A topic, a mood, a book you loved…", lines = 5, onChange = onRequest)
-            PrimaryButton("Ask Claude", icon = AppIcons.Chat, enabled = books.isNotEmpty()) { ask(context, Librarian.question(books, request)) }
-            FlatButton("Copy the question") { copy(context, Librarian.question(books, request)) }
+            FlatButton(if (chosen.isEmpty()) "Start from books you own" else "Change the starting books", icon = AppIcons.Library, onClick = onChoose)
+            if (chosen.isNotEmpty()) {
+                ListCard {
+                    chosen.forEachIndexed { i, b ->
+                        if (i > 0) RowDivider()
+                        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TwoLines(b.title, b.author, Modifier.weight(1f).padding(vertical = 10.dp))
+                            IconAction(AppIcons.Close, "Remove ${b.title}") { onDrop(b) }
+                        }
+                    }
+                }
+            }
+            PrimaryButton("Ask Claude", icon = AppIcons.Chat, enabled = books.isNotEmpty()) { ask(context, question()) }
+            FlatButton("Copy the question") { copy(context, question()) }
             Note(
                 if (books.isEmpty()) "Add some books first: the librarian starts from your library."
-                else "Opens the Claude app with your request and your list of books: titles, authors, keywords and what you have read. Nothing is sent until you press send there.",
+                else "Opens the Claude app with your request and your list of books: titles, authors, keywords, ratings, notes, what you have read and your wishlist. Nothing is sent until you press send there.",
             )
+            if (books.isNotEmpty()) {
+                FlatButton("Paste Claude’s answer", icon = AppIcons.Plus) { paste(context)?.let(onPaste) }
+                Note("Copy the answer in Claude, then tap here: the new books are looked up in the catalogue and you choose which go on your wishlist.")
+            }
             if (own.isNotEmpty()) {
                 Text("On your shelves, still to read", Modifier.padding(top = 10.dp).semantics { heading() }, color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 ListCard {
@@ -74,6 +94,13 @@ private fun ask(context: Context, question: String) {
         Toast.makeText(context, "Claude app not found: choose another app", Toast.LENGTH_LONG).show()
         context.startActivity(Intent.createChooser(send, "Ask with"))
     }
+}
+
+/** Null, con un avviso, se negli appunti non c'è testo. */
+private fun paste(context: Context): String? {
+    val text = context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+    if (text.isNullOrBlank()) Toast.makeText(context, "Nothing to paste: copy Claude’s answer first", Toast.LENGTH_LONG).show()
+    return text?.takeIf { it.isNotBlank() }
 }
 
 private fun copy(context: Context, question: String) {
