@@ -1,17 +1,26 @@
 # RossLibrary
 
-App Android personale per catalogare i propri libri come in biblioteca e trovarne le versioni ebook e audiolibro.
+App Android personale per catalogare i propri libri come in biblioteca, trovarne le versioni ebook e audiolibro e scegliere il prossimo da leggere.
 
-- Requisiti e verifiche sulle fonti: [`docs/BRIEF.md`](docs/BRIEF.md)
-- Prototipo cliccabile, con dati di esempio: [`docs/prototype/index.html`](docs/prototype/index.html)
+Android 8 o successivo. I testi dell'app sono in inglese. Kotlin, Compose e Room, con il tema Yaru di RossWeather.
 
-## Cosa fa la prima versione
+## Installare
 
-- **Foto → catalogo.** Si fotografa una copertina, uno scaffale di dorsi, una pila o il codice a barre sul retro. Il testo viene letto sul telefono (la foto non viene inviata, e le statistiche d'uso di ML Kit sono disattivate), cercato nel catalogo OPAC SBN e proposto in un elenco da confermare.
-- **Libreria** in ordine Dewey, con ricerca, letti e da leggere. Codice Dewey e copertina si completano da soli dopo l'aggiunta; il codice si può correggere a mano.
+1. Scaricare l'APK dall'[ultima release](https://github.com/Surrejeje2020/RossLibrary/releases/latest) e aprirlo sul telefono.
+2. Da lì in poi le versioni nuove arrivano dall'app: un avviso in cima alla Library, oppure **About → Check for updates**.
+
+## Cosa fa
+
+- **Library**: i libri in ordine Dewey, letti e da leggere, con ricerca per titolo, autore o parola chiave.
+- **Foto → catalogo**: si fotografa una copertina, uno scaffale di dorsi, una pila o il codice a barre sul retro. I titoli trovati nel catalogo OPAC SBN compaiono in un elenco da confermare. Si può anche cercare nel catalogo o aggiungere un libro a mano.
+- **Scheda del libro**: scaffale, edizione, quarta di copertina e parole chiave, tutto modificabile.
 - **Find**: audiolibri su LibriVox, ebook e audiolibri su Apple Books con il prezzo, e link alla ricerca di Project Gutenberg, MLOL, Kobo, Audible e Storytel.
+- **Librarian**: si scrive che cosa si vorrebbe leggere e si ricevono proposte fra i propri libri e, con l'app Claude, fra quelli nuovi.
+- **Copia di sicurezza** della libreria in un file.
 
-Kotlin, Compose e Room, con il tema Yaru di RossWeather. Android 8 o successivo.
+## Dati e privacy
+
+La libreria sta sul telefono e non serve un account. Le foto vengono lette sul telefono e non inviate; le statistiche d'uso di ML Kit sono disattivate. Per completare le schede l'app manda titoli, autori e ISBN ai servizi che interroga: OPAC SBN, Open Library, Apple e LibriVox. L'app passa il catalogo intero ad altri solo se lo decide l'utente, con **Ask Claude**, **Copy the question** o la copia di sicurezza. Se sul telefono è attivo il backup di Android, può comprendere anche i dati dell'app.
 
 ## Scaffale ed edizione
 
@@ -19,15 +28,15 @@ Se il catalogo non ha il codice Dewey di un libro, **Find a shelf** nella sua sc
 
 ## Quarta di copertina e parole chiave
 
-La scheda **Back cover** di un libro mostra la quarta, da Apple Books in italiano oppure da Open Library, e le parole chiave. Queste vengono dallo scaffale Dewey, dai generi, dagli argomenti di Open Library tradotti con un piccolo elenco e dai nomi citati nella quarta. Testo e parole chiave si possono correggere, e da quel momento la ricerca automatica non li tocca. La coda in sottofondo fa un libro ogni 3,5 secondi, perché Apple limita le richieste; se rifiuta, si riprova al prossimo avvio.
+La scheda **Back cover** di un libro mostra la quarta, da Apple Books in italiano oppure da Open Library, e le parole chiave. Queste vengono dallo scaffale Dewey, dai generi, dagli argomenti di Open Library tradotti con un piccolo elenco e dai nomi citati nella quarta. Testo e parole chiave si possono correggere, e da quel momento la ricerca automatica non li tocca. **Search again** rifà la ricerca: conserva un testo scritto a mano, ma può aggiungere parole chiave. La coda in sottofondo fa un libro ogni 3,5 secondi, perché Apple limita le richieste; se rifiuta, si riprova al prossimo avvio.
 
 ## Il libraio
 
-Nella pagina **Librarian** si scrive che cosa si vorrebbe leggere. L'app mostra subito i propri libri non letti che c'entrano (ricerca sul telefono, per parole con la stessa radice). **Ask Claude** apre l'app Claude con una domanda già pronta, che contiene la richiesta e il catalogo: titoli, autori, parole chiave, letto o no. Non serve una chiave API; l'invio lo decide l'utente nell'app Claude. Se l'app manca si apre il menu Condividi, e **Copy the question** copia il testo.
+Nella pagina **Librarian** si scrive che cosa si vorrebbe leggere. L'app mostra subito i propri libri non letti che c'entrano (ricerca sul telefono, per parole con la stessa radice). **Ask Claude** apre l'app Claude con una domanda già pronta, che contiene la richiesta e il catalogo: titoli, autori, parole chiave, letto o no. Non serve una chiave API; l'invio lo decide l'utente nell'app Claude. Se l'app manca si apre il menu Condividi, e **Copy the question** copia il testo. I titoli nuovi proposti da Claude non vengono controllati dall'app.
 
 ## Copia di sicurezza
 
-Da **About** si salvano tutti i libri in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
+Da **About** si salvano tutti i libri, con quarte e parole chiave, in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
 
 ## Compilare
 
@@ -72,6 +81,21 @@ Alias `rosslibrary`. Impronta SHA-256 del certificato: `0d7002ac489b9d09ee3b645b
 3. Dal sito di GitHub, Releases → Draft a new release, con un tag nuovo `v<versionName>` e come destinazione il ramo che contiene il codice. L'Action `release.yml` esegue i test e aggiunge APK, hash e `latest.json`. In alternativa basta il push del tag.
 
 In locale: `scripts/release.sh` con un file `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`).
+
+## Versioni
+
+| Versione | Novità |
+|---|---|
+| [0.5.0](note-di-rilascio/0.5.0.md) | Il libraio, anche con l'app Claude |
+| [0.4.0](note-di-rilascio/0.4.0.md) | Quarta di copertina e parole chiave |
+| [0.3.0](note-di-rilascio/0.3.0.md) | Proposte di scaffale, scelta dell'edizione |
+| [0.2.0](note-di-rilascio/0.2.0.md) | Copia di sicurezza |
+| [0.1.0](note-di-rilascio/0.1.0.md) | Foto, libreria, Find, aggiornamento dall'app |
+
+## Documenti
+
+- Requisiti, verifiche sulle fonti e prossime versioni: [`docs/BRIEF.md`](docs/BRIEF.md)
+- Prototipo iniziale, con dati di esempio: [`docs/prototype/index.html`](docs/prototype/index.html)
 
 ## Licenze
 
