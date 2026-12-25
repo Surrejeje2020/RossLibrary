@@ -6,7 +6,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rosslibrary.RossLibraryApp
 import com.rosslibrary.catalog.CatalogRecord
+import com.rosslibrary.catalog.Dewey
 import com.rosslibrary.catalog.Isbn
+import com.rosslibrary.catalog.Suggestion
 import com.rosslibrary.data.Backup
 import com.rosslibrary.data.Book
 import com.rosslibrary.find.Format
@@ -43,6 +45,16 @@ sealed interface SearchState {
     data object Loading : SearchState
     data class Done(val records: List<CatalogRecord>) : SearchState
     data object Failed : SearchState
+}
+
+/** Proposte di scaffale, dalla più vicina al libro alla più larga. Null: la ricerca non è ancora finita. */
+data class ShelfState(
+    val sameBook: List<Suggestion>? = null,
+    val sameAuthor: List<Suggestion>? = null,
+    val similar: List<Suggestion>? = null,
+    val failed: Boolean = false,
+) {
+    val loading get() = sameBook == null || sameAuthor == null || similar == null
 }
 
 /** Esito di una fonte: null in [offers] vuol dire che non ha risposto. */
@@ -165,6 +177,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun edit(book: Book) { viewModelScope.launch { library.edit(book) } }
     fun setRead(book: Book, read: Boolean) { viewModelScope.launch { library.setRead(book.id, read) } }
     fun delete(book: Book) { viewModelScope.launch { library.delete(book) } }
+
+    /** L'utente ha indicato l'edizione giusta di un libro già in libreria. Lo scaffale scelto resta. */
+    fun setEdition(book: Book, r: CatalogRecord) =
+        edit(book.copy(title = r.title, author = r.author, publisher = r.publisher, year = r.year, isbn = r.isbn, bid = r.bid, pending = true))
+
+    // --- Scaffale scelto fra le proposte
+
+    val shelf = MutableStateFlow(ShelfState())
+    private var shelfJob: Job? = null
+
+    /** [subject] vuoto: si parte dal libro. Altrimenti si cerca solo l'argomento scritto. */
+    fun suggestShelves(book: Book, subject: String = "") {
+        shelfJob?.cancel()
+        val c = app.classifier
+        val bySubject = subject.isNotBlank()
+        shelf.value = if (bySubject) ShelfState(emptyList(), emptyList()) else ShelfState()
+        shelfJob = viewModelScope.launch {
+            if (bySubject) {
+                delay(600)
+                val found = shelves { c.similar(subject) }
+                shelf.update { it.copy(similar = found) }
+            } else {
+                // Ogni gruppo compare appena pronto.
+                launch { val found = shelves { c.sameBook(book.title, book.author) }; shelf.update { it.copy(sameBook = found) } }
+                launch { val found = shelves { c.sameAuthor(book.title, book.author) }; shelf.update { it.copy(sameAuthor = found) } }
+                launch { val found = shelves { c.similar(book.title, workKey(book.title, book.author)) }; shelf.update { it.copy(similar = found) } }
+            }
+        }
+    }
+
+    private suspend fun shelves(ask: suspend () -> List<Suggestion>): List<Suggestion> = try {
+        ask()
+    } catch (_: IOException) {
+        shelf.update { it.copy(failed = true) }
+        emptyList()
+    }
+
+    fun setShelf(book: Book, dewey: Dewey) { viewModelScope.launch { library.setDewey(book.id, dewey) } }
 
     // --- Copia di sicurezza
 

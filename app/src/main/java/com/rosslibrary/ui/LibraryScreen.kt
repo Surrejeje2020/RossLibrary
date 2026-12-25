@@ -126,7 +126,7 @@ fun shelves(books: List<Book>, query: String, filter: Int): List<Pair<Int?, List
 
 @Composable
 fun DetailScreen(
-    b: Book, cover: File?, onClose: () -> Unit, onRead: (Boolean) -> Unit, onEdit: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
+    b: Book, cover: File?, onClose: () -> Unit, onRead: (Boolean) -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -150,11 +150,14 @@ fun DetailScreen(
                     when {
                         b.dewey.isNotEmpty() -> joinDetails(b.dewey, b.deweyLabel)
                         b.pending -> "Not looked up yet: it needs a connection"
-                        else -> "Not in the catalogue. Tap the pencil to enter it."
+                        else -> "Not found in the catalogue"
                     },
                 )
                 b.isbn?.let { RowDivider(); InfoRow("ISBN", it) }
             }
+            if (b.dewey.isEmpty()) PrimaryButton("Find a shelf", icon = AppIcons.Library, onClick = onShelf)
+            else FlatButton("Change shelf", icon = AppIcons.Library, onClick = onShelf)
+            FlatButton(if (b.publisher.isEmpty()) "Choose publisher and edition" else "Change edition", icon = AppIcons.Edit, onClick = onEdition)
             PrimaryButton("Find ebook or audiobook", icon = AppIcons.Search, onClick = onFind)
             FlatButton("Remove from library", icon = AppIcons.Trash) { confirm = true }
         }

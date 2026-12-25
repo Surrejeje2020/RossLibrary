@@ -56,6 +56,15 @@ object Words {
         return distance(a, b) <= if (n >= 9) 2 else 1
     }
 
+    /** Stesso cognome e stesso nome, anche solo con l'iniziale: "J. K. Rowling" e "Joanne Rowling". */
+    fun sameAuthor(a: String, b: String): Boolean {
+        val x = tokens(a)
+        val y = tokens(b)
+        if (x.isEmpty() || y.isEmpty() || !similar(x.last(), y.last())) return false
+        if (x.size == 1 || y.size == 1) return true
+        return similar(x[0], y[0]) || ((x[0].length == 1 || y[0].length == 1) && x[0][0] == y[0][0])
+    }
+
     fun distance(a: String, b: String): Int {
         if (abs(a.length - b.length) > 2) return 3
         var prev = IntArray(b.length + 1) { it }

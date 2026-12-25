@@ -39,6 +39,10 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE pending = 1")
     suspend fun pending(): List<Book>
 
+    /** Rimette in attesa i libri rimasti senza scaffale. */
+    @Query("UPDATE books SET pending = 1 WHERE dewey = ''")
+    suspend fun retryUnclassified()
+
     @Insert
     suspend fun insert(books: List<Book>)
 
@@ -48,13 +52,19 @@ interface BookDao {
     @Query("UPDATE books SET read = :read WHERE id = :id")
     suspend fun setRead(id: Long, read: Boolean)
 
-    /** Un codice scritto a mano dall'utente non viene mai sostituito da quello del catalogo. */
+    /**
+     * Un codice scelto dall'utente non viene mai sostituito da quello del catalogo, e una copertina già
+     * trovata resta se quella nuova manca. Zero righe: nel frattempo il libro è cambiato o è stato tolto.
+     */
     @Query(
         "UPDATE books SET dewey = CASE WHEN dewey = '' THEN :dewey ELSE dewey END, " +
             "deweyLabel = CASE WHEN dewey = '' OR dewey = :dewey THEN :label ELSE deweyLabel END, " +
-            "coverFile = :cover, pending = 0 WHERE id = :id AND title = :title AND author = :author",
+            "coverFile = COALESCE(:cover, coverFile), pending = 0 WHERE id = :id AND title = :title AND author = :author",
     )
-    suspend fun classified(id: Long, title: String, author: String, dewey: String, label: String, cover: String?)
+    suspend fun classified(id: Long, title: String, author: String, dewey: String, label: String, cover: String?): Int
+
+    @Query("UPDATE books SET dewey = :dewey, deweyLabel = :label WHERE id = :id")
+    suspend fun setDewey(id: Long, dewey: String, label: String)
 
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun delete(id: Long)

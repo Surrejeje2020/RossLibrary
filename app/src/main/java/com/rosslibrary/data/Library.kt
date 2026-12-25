@@ -1,6 +1,7 @@
 package com.rosslibrary.data
 
 import com.rosslibrary.catalog.Classifier
+import com.rosslibrary.catalog.Dewey
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,8 @@ class Library(
         if (book.pending) classifyPending()
     }
 
+    suspend fun setDewey(id: Long, dewey: Dewey) = dao.setDewey(id, dewey.code, dewey.label)
+
     suspend fun setRead(id: Long, read: Boolean) = dao.setRead(id, read)
 
     suspend fun delete(book: Book) {
@@ -38,6 +41,9 @@ class Library(
     }
 
     fun coverOf(book: Book): File? = book.coverFile?.let { File(coverDir, it) }
+
+    /** Dopo un aggiornamento dell'app la ricerca può essere migliorata: si riprova con i libri senza scaffale. */
+    suspend fun retryUnclassified() = dao.retryUnclassified()
 
     /** Completa i libri in attesa. Senza rete restano in attesa fino al prossimo avvio o alla prossima aggiunta. */
     fun classifyPending() {
@@ -52,10 +58,15 @@ class Library(
                     val cover = r.cover?.let { bytes ->
                         withContext(Dispatchers.IO) {
                             coverDir.mkdirs()
-                            "${b.id}.jpg".also { File(coverDir, it).writeBytes(bytes) }
+                            // Nome sempre nuovo: con lo stesso nome la schermata terrebbe la copertina vecchia.
+                            "${b.id}-${System.currentTimeMillis()}.jpg".also { File(coverDir, it).writeBytes(bytes) }
                         }
                     }
-                    dao.classified(b.id, b.title, b.author, r.dewey?.code.orEmpty(), r.dewey?.label.orEmpty(), cover)
+                    val saved = dao.classified(b.id, b.title, b.author, r.dewey?.code.orEmpty(), r.dewey?.label.orEmpty(), cover)
+                    if (cover != null) {
+                        val unused = if (saved > 0) b.coverFile else cover
+                        withContext(Dispatchers.IO) { unused?.let { File(coverDir, it).delete() } }
+                    }
                 }
             }
         }

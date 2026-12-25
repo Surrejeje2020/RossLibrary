@@ -13,6 +13,10 @@ App Android personale per catalogare i propri libri come in biblioteca e trovarn
 
 Kotlin, Compose e Room, con il tema Yaru di RossWeather. Android 8 o successivo.
 
+## Scaffale ed edizione
+
+Se il catalogo non ha il codice Dewey di un libro, **Find a shelf** nella sua scheda propone gli scaffali di altre edizioni, degli altri libri dell'autore e dei libri con un titolo simile, ognuno con il libro da cui viene. Si può anche cercare un argomento o scegliere fra le cento divisioni Dewey. **Choose publisher and edition** collega il libro alla scheda giusta del catalogo.
+
 ## Copia di sicurezza
 
 Da **About** si salvano tutti i libri in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.

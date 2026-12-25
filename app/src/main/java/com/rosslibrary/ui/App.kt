@@ -54,6 +54,7 @@ private const val MANUAL = 2
 private const val DETAIL = 3
 private const val EDIT = 4
 private const val ABOUT = 5
+private const val SHELF = 6
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +68,8 @@ fun App(model: AppViewModel) {
     var screen by rememberSaveable { mutableIntStateOf(NONE) }
     var bookId by rememberSaveable { mutableStateOf<Long?>(null) }
     var replacing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var choosingEdition by rememberSaveable { mutableStateOf(false) }
+    var subject by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var sheet by rememberSaveable { mutableStateOf(false) }
     // Salvato: mentre la fotocamera è aperta Android può chiudere l'app.
@@ -86,7 +89,8 @@ fun App(model: AppViewModel) {
             Toast.makeText(context, "No camera app found", Toast.LENGTH_LONG).show()
         }
     }
-    fun openSearch(text: String, item: Int? = null) {
+    fun openSearch(text: String, item: Int? = null, edition: Boolean = false) {
+        choosingEdition = edition
         query = text
         replacing = item
         model.searchCatalogue(text)
@@ -96,7 +100,7 @@ fun App(model: AppViewModel) {
     val book = books?.firstOrNull { it.id == bookId }
     BackHandler(screen != NONE || photo != PhotoState.None || page != 0) {
         when {
-            screen == EDIT -> screen = DETAIL
+            screen == EDIT || screen == SHELF || (screen == SEARCH && choosingEdition) -> screen = DETAIL
             screen == MANUAL -> screen = SEARCH
             screen != NONE -> screen = NONE
             photo != PhotoState.None -> model.closePhoto()
@@ -107,15 +111,26 @@ fun App(model: AppViewModel) {
     Box(Modifier.fillMaxSize().background(Yaru.Background)) {
         when {
             screen == SEARCH -> SearchScreen(
-                model, query, choosing = replacing != null,
+                model, query, choosing = replacing != null || choosingEdition,
                 onQuery = { query = it; model.searchCatalogue(it) },
                 onPick = { r ->
                     val item = replacing
-                    if (item != null) model.replace(item, r) else model.add(r)
-                    screen = NONE
+                    when {
+                        choosingEdition -> book?.let { model.setEdition(it, r) }
+                        item != null -> model.replace(item, r)
+                        else -> model.add(r)
+                    }
+                    screen = if (choosingEdition) DETAIL else NONE
                 },
                 onManual = { screen = MANUAL },
-                onClose = { screen = NONE },
+                onClose = { screen = if (choosingEdition) DETAIL else NONE },
+            )
+            screen == SHELF && book != null -> ShelfScreen(
+                model, book, subject,
+                onSubject = { subject = it; model.suggestShelves(book, it) },
+                onRetry = { model.suggestShelves(book, subject) },
+                onPick = { model.setShelf(book, it); screen = DETAIL },
+                onClose = { screen = DETAIL },
             )
             screen == MANUAL -> EditScreen("Add by hand", Book(title = if (replacing == null) query else "", author = ""), onClose = { screen = SEARCH }) {
                 model.add(it)
@@ -130,6 +145,12 @@ fun App(model: AppViewModel) {
                 onClose = { screen = NONE },
                 onRead = { model.setRead(book, it) },
                 onEdit = { screen = EDIT },
+                onShelf = {
+                    subject = ""
+                    model.suggestShelves(book)
+                    screen = SHELF
+                },
+                onEdition = { openSearch("${book.title.substringBefore(": ")} ${book.author}".trim(), edition = true) },
                 onFind = {
                     model.find(book.title.substringBefore(": "), book.author)
                     page = 1

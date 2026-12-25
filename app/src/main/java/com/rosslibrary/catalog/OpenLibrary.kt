@@ -22,20 +22,26 @@ class OpenLibrary(private val http: Http, private val base: HttpUrl = "https://o
         @SerialName("cover_i") val cover: Long? = null,
     )
 
-    data class Work(val record: CatalogRecord, val dewey: String?, val coverId: Long?)
+    data class Work(val record: CatalogRecord, val codes: List<String>, val coverId: Long?) {
+        val dewey get() = codes.firstOrNull()
+    }
 
-    suspend fun byIsbn(isbn: String): Work? = search("isbn" to isbn).firstOrNull()
+    suspend fun byIsbn(isbn: String): Work? = search(5, "isbn" to isbn).firstOrNull()
 
     /** Solo opere con lo stesso autore: la ricerca di Open Library è generosa. */
     suspend fun byWork(title: String, author: String): List<Work> {
         val surname = Words.significant(author).lastOrNull() ?: return emptyList()
-        return search("title" to title, "author" to surname)
+        return search(5, "title" to title, "author" to surname)
             .filter { w -> Words.tokens(w.record.author).any { Words.similar(it, surname) } }
     }
 
-    private suspend fun search(vararg query: Pair<String, String>): List<Work> {
+    /** Le opere più note dell'autore. */
+    suspend fun byAuthor(author: String): List<Work> =
+        search(40, "author" to author).filter { Words.sameAuthor(author, it.record.author) }
+
+    private suspend fun search(limit: Int, vararg query: Pair<String, String>): List<Work> {
         val url = base.newBuilder().addPathSegment("search.json").apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }
-            .addQueryParameter("fields", "key,title,author_name,ddc,cover_i").addQueryParameter("limit", "5").build()
+            .addQueryParameter("fields", "key,title,author_name,ddc,cover_i").addQueryParameter("limit", limit.toString()).build()
         val found = try {
             json.decodeFromString<SearchDto>(http.get(url))
         } catch (e: SerializationException) {
@@ -44,7 +50,7 @@ class OpenLibrary(private val http: Http, private val base: HttpUrl = "https://o
         return found.docs.filter { it.title.isNotEmpty() }.map { d ->
             Work(
                 CatalogRecord(bid = d.key, title = d.title, author = d.authors.firstOrNull().orEmpty()),
-                dewey = d.ddc.map { it.replace("/", "") }.firstOrNull(Dewey::isValid),
+                codes = d.ddc.map { it.replace("/", "") }.filter(Dewey::isValid).distinct(),
                 coverId = d.cover,
             )
         }

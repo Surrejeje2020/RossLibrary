@@ -20,6 +20,7 @@
 - Provata in un emulatore Android 11 con foto generate al computer (scaffale, pila, copertina, codice a barre). Restano da provare foto vere, lo scatto dalla fotocamera, le copertine, Apple Books e i link di MLOL, Kobo, Audible, Storytel e Gutenberg.
 - Firma di release e aggiornamento dall'app pronti, come RossWeather.
 - Dalla 0.2.0: copia di sicurezza della libreria in un file.
+- Dalla 0.3.0: proposte di scaffale fra cui scegliere quando manca il codice Dewey; scelta dell'edizione dalla scheda del libro.
 
 ## Fonti provate il 23/12/2026
 
@@ -40,3 +41,9 @@
 - Molte schede non hanno il campo. Lo stesso ISBN ha però più schede: guardandone fino a 3, il codice c'era per 8 libri su 10. È un campione piccolo.
 - Schede diverse possono dare codici diversi (1984: 823.912 e 823.914): serve una regola di scelta, e l'utente deve poter correggere.
 - È il servizio dell'app ufficiale, senza documentazione pubblica trovata: può cambiare. I dati ricevuti vanno quindi salvati sul telefono.
+
+## Prossime versioni (richieste il 25 dicembre 2026)
+
+1. **0.4.0, trama e parole chiave.** Nella pagina del libro, una scheda con la quarta di copertina e gli hashtag, modificabili. Fonti provate: Apple Books per la quarta in italiano (8 libri su 9; da qui a volte rifiuta le richieste con 403), Open Library per gli argomenti (in inglese, da ripulire), voce Dewey.
+2. **0.5.0, il libraio.** Terza pagina accanto a Library e Find: si scrive un argomento e si ottengono i libri propri non ancora letti su quel tema e libri nuovi, senza quelli già posseduti. Esempio: Jugoslavia.
+3. **Dopo.** Suggerimenti a partire da alcuni libri selezionati nella libreria.

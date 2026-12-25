@@ -13,12 +13,15 @@ data class Dewey(val code: String, val edition: Int, val label: String = "") {
 
         fun isValid(s: String) = code.matches(s)
 
+        /** Fra i codici di una scheda, quello dell'edizione Dewey più recente. */
+        fun best(codes: List<Dewey>): Dewey? = codes.maxWithOrNull(compareBy({ it.edition }, { it.code.length }))
+
         /**
          * Schede diverse della stessa opera possono avere codici diversi: vince il più usato,
          * a parità l'edizione Dewey più recente, poi il codice più preciso.
          */
         fun choose(perRecord: List<List<Dewey>>): Dewey? {
-            val best = perRecord.mapNotNull { r -> r.maxWithOrNull(compareBy({ it.edition }, { it.code.length })) }
+            val best = perRecord.mapNotNull(::best)
             return best.groupBy { it.code }.values
                 .maxWithOrNull(compareBy({ it.size }, { g -> g.maxOf { it.edition } }, { it[0].code.length }))
                 ?.maxByOrNull { it.label.length }
