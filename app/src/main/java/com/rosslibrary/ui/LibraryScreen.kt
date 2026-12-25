@@ -45,10 +45,9 @@ import java.io.File
 
 @Composable
 fun LibraryScreen(
-    books: List<Book>?, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit,
+    books: List<Book>?, query: String, onQuery: (String) -> Unit, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit,
     update: String?, onAbout: () -> Unit, onOpen: (Book) -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Library", start = { IconAction(AppIcons.Info, "About", onAbout) }, end = { IconAction(AppIcons.Plus, "Add books", onAdd) })
@@ -69,7 +68,7 @@ fun LibraryScreen(
         val shelves = remember(books, query, filter) { shelves(books, query, filter) }
         LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(14.dp)) {
             item {
-                Field(query, "Search title or author", search = true) { query = it }
+                Field(query, "Title, author or keyword", search = true, onChange = onQuery)
                 Segments(listOf("All", "To read", "Read"), filter, Modifier.padding(top = 12.dp)) { filter = it }
             }
             if (shelves.isEmpty()) item { Note("No books here.", Modifier.padding(top = 24.dp)) }
@@ -119,14 +118,14 @@ private fun BookRow(b: Book, cover: File?, onToggle: () -> Unit, onOpen: () -> U
 fun shelves(books: List<Book>, query: String, filter: Int): List<Pair<Int?, List<Book>>> {
     val words = Words.tokens(query)
     return books.filter { b -> filter == 0 || b.read == (filter == 2) }
-        .filter { b -> Words.fold("${b.title} ${b.author}").let { text -> words.all(text::contains) } }
+        .filter { b -> Words.fold("${b.title} ${b.author} ${b.tags}").let { text -> words.all(text::contains) } }
         .sortedWith(compareBy({ it.dewey }, { Words.significant(it.author).lastOrNull().orEmpty() }, { Words.fold(it.title) }))
         .groupBy { Dewey.classOf(it.dewey) }.toList().sortedBy { it.first ?: 10 }
 }
 
 @Composable
 fun DetailScreen(
-    b: Book, cover: File?, onClose: () -> Unit, onRead: (Boolean) -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
+    b: Book, cover: File?, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -139,6 +138,11 @@ fun DetailScreen(
                     if (b.author.isNotEmpty()) Text(b.author, color = Yaru.Text, fontSize = 16.sp)
                     Text(joinDetails(b.publisher, b.year), color = Yaru.TextSecondary, fontSize = 14.sp)
                 }
+            }
+            Segments(listOf("Catalogue", "Back cover"), tab, onSelect = onTab)
+            if (tab == 1) {
+                about()
+                return@Column
             }
             Segments(listOf("To read", "Read"), if (b.read) 1 else 0) { onRead(it == 1) }
             ListCard {
@@ -202,8 +206,8 @@ fun EditScreen(heading: String, start: Book, onClose: () -> Unit, onSave: (Book)
                 val a = author.trim()
                 val changed = t != start.title || a != start.author
                 onSave(
-                    start.copy(
-                        title = t, author = a, publisher = publisher.trim(), year = year.trim(), dewey = code,
+                    start.renamed(t, a).copy(
+                        publisher = publisher.trim(), year = year.trim(), dewey = code,
                         deweyLabel = if (code == start.dewey) start.deweyLabel else "",
                         pending = start.pending || changed || code.isEmpty(),
                     ),

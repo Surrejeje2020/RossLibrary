@@ -180,7 +180,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** L'utente ha indicato l'edizione giusta di un libro già in libreria. Lo scaffale scelto resta. */
     fun setEdition(book: Book, r: CatalogRecord) =
-        edit(book.copy(title = r.title, author = r.author, publisher = r.publisher, year = r.year, isbn = r.isbn, bid = r.bid, pending = true))
+        edit(book.renamed(r.title, r.author).copy(publisher = r.publisher, year = r.year, isbn = r.isbn, bid = r.bid, pending = true))
 
     // --- Scaffale scelto fra le proposte
 
@@ -215,6 +215,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setShelf(book: Book, dewey: Dewey) { viewModelScope.launch { library.setDewey(book.id, dewey) } }
+
+    // --- Quarta di copertina e parole chiave
+
+    enum class AboutSearch { IDLE, LOADING, FAILED }
+
+    val about = MutableStateFlow(AboutSearch.IDLE)
+    private var aboutJob: Job? = null
+
+    /** Aprendo la scheda si cerca solo se serve; [again] quando lo chiede l'utente. */
+    fun findAbout(book: Book, again: Boolean = false) {
+        aboutJob?.cancel()
+        about.value = AboutSearch.IDLE
+        if (!again && !book.aboutPending) return
+        about.value = AboutSearch.LOADING
+        aboutJob = viewModelScope.launch {
+            about.value = if (library.findAbout(book.id, again)) AboutSearch.IDLE else AboutSearch.FAILED
+        }
+    }
+
+    fun setAbout(book: Book, blurb: String, tags: List<String>) { viewModelScope.launch { library.setAbout(book, blurb, tags) } }
 
     // --- Copia di sicurezza
 

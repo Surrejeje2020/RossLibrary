@@ -55,6 +55,7 @@ private const val DETAIL = 3
 private const val EDIT = 4
 private const val ABOUT = 5
 private const val SHELF = 6
+private const val BACK_COVER = 7
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +69,8 @@ fun App(model: AppViewModel) {
     var screen by rememberSaveable { mutableIntStateOf(NONE) }
     var bookId by rememberSaveable { mutableStateOf<Long?>(null) }
     var replacing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var detailTab by rememberSaveable { mutableStateOf(0) }
+    var libraryQuery by rememberSaveable { mutableStateOf("") }
     var choosingEdition by rememberSaveable { mutableStateOf(false) }
     var subject by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -100,7 +103,7 @@ fun App(model: AppViewModel) {
     val book = books?.firstOrNull { it.id == bookId }
     BackHandler(screen != NONE || photo != PhotoState.None || page != 0) {
         when {
-            screen == EDIT || screen == SHELF || (screen == SEARCH && choosingEdition) -> screen = DETAIL
+            screen == EDIT || screen == SHELF || screen == BACK_COVER || (screen == SEARCH && choosingEdition) -> screen = DETAIL
             screen == MANUAL -> screen = SEARCH
             screen != NONE -> screen = NONE
             photo != PhotoState.None -> model.closePhoto()
@@ -140,8 +143,19 @@ fun App(model: AppViewModel) {
                 model.edit(it)
                 screen = DETAIL
             }
+            screen == BACK_COVER && book != null -> AboutEditScreen(book, onClose = { screen = DETAIL }) { blurb, tags ->
+                model.setAbout(book, blurb, tags)
+                screen = DETAIL
+            }
             screen == DETAIL && book != null -> DetailScreen(
-                book, model.library.coverOf(book),
+                book, model.library.coverOf(book), detailTab, { detailTab = it },
+                about = {
+                    AboutBook(model, book, onEdit = { screen = BACK_COVER }) {
+                        libraryQuery = it
+                        page = 0
+                        screen = NONE
+                    }
+                },
                 onClose = { screen = NONE },
                 onRead = { model.setRead(book, it) },
                 onEdit = { screen = EDIT },
@@ -171,8 +185,9 @@ fun App(model: AppViewModel) {
             else -> Column {
                 Box(Modifier.weight(1f)) {
                     if (page == 0) {
-                        LibraryScreen(books, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, update = update?.versionName.takeIf { model.updates.enabled }, onAbout = { model.backupMessage.value = null; screen = ABOUT }) {
+                        LibraryScreen(books, libraryQuery, { libraryQuery = it }, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, update = update?.versionName.takeIf { model.updates.enabled }, onAbout = { model.backupMessage.value = null; screen = ABOUT }) {
                             bookId = it.id
+                            detailTab = 0
                             screen = DETAIL
                         }
                     } else {

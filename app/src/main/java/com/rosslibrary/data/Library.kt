@@ -1,11 +1,14 @@
 package com.rosslibrary.data
 
+import com.rosslibrary.catalog.AboutFinder
 import com.rosslibrary.catalog.Classifier
 import com.rosslibrary.catalog.Dewey
+import com.rosslibrary.catalog.Tags
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -15,11 +18,14 @@ import kotlinx.coroutines.withContext
 class Library(
     private val dao: BookDao,
     private val classifier: Classifier,
+    private val aboutFinder: AboutFinder,
     private val coverDir: File,
     private val scope: CoroutineScope,
 ) {
     val books = dao.all()
     private val classifying = Mutex()
+    private val readingAbout = Mutex()
+    private val aboutQueue = Mutex()
 
     suspend fun add(books: List<Book>) {
         dao.insert(books)
@@ -28,10 +34,36 @@ class Library(
 
     suspend fun edit(book: Book) {
         dao.update(book)
-        if (book.pending) classifyPending()
+        if (book.pending || book.aboutPending) classifyPending()
     }
 
     suspend fun setDewey(id: Long, dewey: Dewey) = dao.setDewey(id, dewey.code, dewey.label)
+
+    /** Quarta e parole chiave scritte o corrette dall'utente: la ricerca automatica non le tocca più. */
+    suspend fun setAbout(book: Book, blurb: String, tags: List<String>) =
+        dao.setAbout(book.id, blurb, if (blurb == book.blurb) book.blurbSource else "", tags.joinToString("\n"))
+
+    /** Cerca subito quarta e parole chiave di un libro. Falso: Apple non ha risposto. */
+    suspend fun findAbout(id: Long, again: Boolean = false): Boolean = readingAbout.withLock {
+        if (again) dao.askAbout(id)
+        val b = dao.get(id)?.takeIf { it.aboutPending } ?: return true
+        val a = aboutFinder.find(b.title, b.author, b.dewey, b.deweyLabel)
+        // Restano il testo scritto dall'utente e, se la ricerca non trova niente, quello che c'era.
+        val keep = b.blurb.isNotEmpty() && (b.blurbSource.isEmpty() || a.blurb.isEmpty())
+        dao.aboutFound(
+            b.id, b.title, b.author, if (keep) b.blurb else a.blurb, if (keep) b.blurbSource else a.source,
+            Tags.merge(b.tagList(), a.tags).joinToString("\n"), pending = !a.complete,
+        )
+        a.complete
+    }
+
+    /** Un libro alla volta e senza fretta: Apple accetta circa venti richieste al minuto. */
+    private suspend fun findPendingAbout() {
+        for (b in dao.aboutPending()) {
+            if (!findAbout(b.id)) return
+            delay(ABOUT_PAUSE_MS)
+        }
+    }
 
     suspend fun setRead(id: Long, read: Boolean) = dao.setRead(id, read)
 
@@ -69,6 +101,17 @@ class Library(
                     }
                 }
             }
+            if (aboutQueue.tryLock()) {
+                try {
+                    findPendingAbout()
+                } finally {
+                    aboutQueue.unlock()
+                }
+            }
         }
+    }
+
+    private companion object {
+        const val ABOUT_PAUSE_MS = 3500L
     }
 }

@@ -1,6 +1,8 @@
 package com.rosslibrary.data
 
 import android.content.Context
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -10,6 +12,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import com.rosslibrary.photo.BookIdentifier.Companion.workKey
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "books")
@@ -29,7 +32,22 @@ data class Book(
     val coverFile: String? = null,
     val read: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
-)
+    /** Quarta di copertina e da dove viene; senza provenienza l'ha scritta l'utente. */
+    @ColumnInfo(defaultValue = "") val blurb: String = "",
+    @ColumnInfo(defaultValue = "") val blurbSource: String = "",
+    /** Parole chiave, una per riga. */
+    @ColumnInfo(defaultValue = "") val tags: String = "",
+    /** Vero finché quarta e parole chiave non sono state cercate. */
+    @ColumnInfo(defaultValue = "1") val aboutPending: Boolean = true,
+) {
+    fun tagList(): List<String> = tags.split('\n').filter { it.isNotEmpty() }
+
+    /** Se il titolo corretto è di un'altra opera, quarta e parole chiave di prima non valgono più. */
+    fun renamed(title: String, author: String): Book {
+        val b = copy(title = title, author = author)
+        return if (workKey(title, author) == workKey(this.title, this.author)) b else b.copy(blurb = "", blurbSource = "", tags = "", aboutPending = true)
+    }
+}
 
 @Dao
 interface BookDao {
@@ -66,11 +84,28 @@ interface BookDao {
     @Query("UPDATE books SET dewey = :dewey, deweyLabel = :label WHERE id = :id")
     suspend fun setDewey(id: Long, dewey: String, label: String)
 
+    /** Prima i libri già classificati: lo scaffale dà le parole chiave migliori. */
+    @Query("SELECT * FROM books WHERE aboutPending = 1 AND pending = 0 ORDER BY addedAt DESC")
+    suspend fun aboutPending(): List<Book>
+
+    @Query("SELECT * FROM books WHERE id = :id")
+    suspend fun get(id: Long): Book?
+
+    /** Vale solo se nel frattempo l'utente non ha scritto niente di suo. */
+    @Query("UPDATE books SET blurb = :blurb, blurbSource = :source, tags = :tags, aboutPending = :pending WHERE id = :id AND aboutPending = 1 AND title = :title AND author = :author")
+    suspend fun aboutFound(id: Long, title: String, author: String, blurb: String, source: String, tags: String, pending: Boolean)
+
+    @Query("UPDATE books SET blurb = :blurb, blurbSource = :source, tags = :tags, aboutPending = 0 WHERE id = :id")
+    suspend fun setAbout(id: Long, blurb: String, source: String, tags: String)
+
+    @Query("UPDATE books SET aboutPending = 1 WHERE id = :id")
+    suspend fun askAbout(id: Long)
+
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [Book::class], version = 1)
+@Database(entities = [Book::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 

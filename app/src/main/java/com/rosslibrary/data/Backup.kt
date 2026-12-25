@@ -26,12 +26,15 @@ object Backup {
         val deweyLabel: String = "",
         val read: Boolean = false,
         val addedAt: Long = 0,
+        val blurb: String = "",
+        val blurbSource: String = "",
+        val tags: List<String> = emptyList(),
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
     fun write(books: List<Book>): String = json.encodeToString(
-        FileDto(APP, FORMAT, books.map { BookDto(it.title, it.author, it.publisher, it.year, it.isbn, it.bid, it.dewey, it.deweyLabel, it.read, it.addedAt) }),
+        FileDto(APP, FORMAT, books.map { BookDto(it.title, it.author, it.publisher, it.year, it.isbn, it.bid, it.dewey, it.deweyLabel, it.read, it.addedAt, it.blurb, it.blurbSource, it.tagList()) }),
     )
 
     /** Un file di altro tipo, rovinato o di una versione futura è una [IOException]: la libreria non viene toccata. */
@@ -47,6 +50,8 @@ object Backup {
             Book(
                 title = it.title, author = it.author, publisher = it.publisher, year = it.year, isbn = it.isbn, bid = it.bid,
                 dewey = it.dewey, deweyLabel = it.deweyLabel, read = it.read, addedAt = it.addedAt,
+                blurb = it.blurb, blurbSource = it.blurbSource, tags = it.tags.joinToString("\n"),
+                aboutPending = it.blurb.isEmpty() && it.tags.isEmpty(),
             )
         }
     }

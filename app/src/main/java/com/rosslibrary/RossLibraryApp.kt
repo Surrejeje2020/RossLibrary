@@ -6,6 +6,7 @@ import com.rosslibrary.catalog.Http
 import com.rosslibrary.catalog.OpenLibrary
 import com.rosslibrary.catalog.SbnCatalog
 import androidx.core.content.edit
+import com.rosslibrary.catalog.AboutFinder
 import com.rosslibrary.data.Library
 import com.rosslibrary.data.LibraryDatabase
 import com.rosslibrary.find.Finder
@@ -32,7 +33,7 @@ class RossLibraryApp : Application() {
     val finder = Finder(http)
     val classifier = Classifier(catalog, openLibrary)
     val library by lazy {
-        Library(LibraryDatabase.open(this).books(), classifier, File(filesDir, "covers"), scope)
+        Library(LibraryDatabase.open(this).books(), classifier, AboutFinder(http, openLibrary), File(filesDir, "covers"), scope)
     }
 
     val updates by lazy { UpdateManager(this, OkHttpClient(), Json { ignoreUnknownKeys = true }, UpdateStore(this)) }

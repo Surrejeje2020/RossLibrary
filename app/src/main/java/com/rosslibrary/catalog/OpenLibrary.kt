@@ -5,6 +5,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -20,7 +24,14 @@ class OpenLibrary(private val http: Http, private val base: HttpUrl = "https://o
         @SerialName("author_name") val authors: List<String> = emptyList(),
         val ddc: List<String> = emptyList(),
         @SerialName("cover_i") val cover: Long? = null,
+        val subject: List<String> = emptyList(),
+        val place: List<String> = emptyList(),
     )
+
+    @Serializable
+    private data class WorkDto(val description: JsonElement? = null)
+
+    data class Topics(val key: String, val subjects: List<String>)
 
     data class Work(val record: CatalogRecord, val codes: List<String>, val coverId: Long?) {
         val dewey get() = codes.firstOrNull()
@@ -42,11 +53,7 @@ class OpenLibrary(private val http: Http, private val base: HttpUrl = "https://o
     private suspend fun search(limit: Int, vararg query: Pair<String, String>): List<Work> {
         val url = base.newBuilder().addPathSegment("search.json").apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }
             .addQueryParameter("fields", "key,title,author_name,ddc,cover_i").addQueryParameter("limit", limit.toString()).build()
-        val found = try {
-            json.decodeFromString<SearchDto>(http.get(url))
-        } catch (e: SerializationException) {
-            throw IOException("Unexpected answer from Open Library", e)
-        }
+        val found = decode<SearchDto>(http.get(url))
         return found.docs.filter { it.title.isNotEmpty() }.map { d ->
             Work(
                 CatalogRecord(bid = d.key, title = d.title, author = d.authors.firstOrNull().orEmpty()),
@@ -54,6 +61,34 @@ class OpenLibrary(private val http: Http, private val base: HttpUrl = "https://o
                 coverId = d.cover,
             )
         }
+    }
+
+    /** Argomenti e luoghi dell'opera. Qui si cerca in tutti i campi, così vale anche il titolo italiano di un libro straniero. */
+    suspend fun topics(title: String, author: String): Topics? {
+        val surname = Words.significant(author).lastOrNull() ?: return null
+        val url = base.newBuilder().addPathSegment("search.json").addQueryParameter("q", "$title $surname")
+            .addQueryParameter("fields", "key,title,author_name,subject,place").addQueryParameter("limit", "5").build()
+        val doc = decode<SearchDto>(http.get(url)).docs.filter { d -> d.authors.any { Words.sameAuthor(author, it) } }
+            .let { docs -> docs.firstOrNull { it.subject.isNotEmpty() } ?: docs.firstOrNull() } ?: return null
+        return Topics(doc.key, doc.place + doc.subject)
+    }
+
+    /** [key]: "/works/OL1905255W". */
+    suspend fun description(key: String): String {
+        if (!key.matches(Regex("/works/\\w+"))) return ""
+        val url = base.newBuilder().addPathSegments(key.trim('/') + ".json").build()
+        // A volte è un testo, a volte un oggetto con dentro il testo.
+        return when (val d = decode<WorkDto>(http.get(url)).description) {
+            is JsonPrimitive -> d.contentOrNull.orEmpty()
+            is JsonObject -> (d["value"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            else -> ""
+        }
+    }
+
+    private inline fun <reified T> decode(body: String): T = try {
+        json.decodeFromString<T>(body)
+    } catch (e: SerializationException) {
+        throw IOException("Unexpected answer from Open Library", e)
     }
 
     suspend fun cover(isbn: String?, coverId: Long?): ByteArray? {

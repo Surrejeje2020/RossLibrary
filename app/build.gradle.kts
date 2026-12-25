@@ -25,8 +25,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // versionCode deve crescere sempre: serve all'aggiornamento dall'app.
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         // Dove l'app cerca le nuove versioni (repository pubblico: nessun token).
         buildConfigField("String", "UPDATE_URL", "\"https://github.com/surrejeje2020/rosslibrary/releases/latest/download/latest.json\"")
         // Il riconoscimento del testo pesa molto per ogni architettura: solo quelle dei telefoni.

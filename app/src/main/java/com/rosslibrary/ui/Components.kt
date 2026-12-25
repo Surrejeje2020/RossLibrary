@@ -132,17 +132,17 @@ fun Tag(text: String, accent: Boolean) {
 @Composable
 fun Field(
     value: String, label: String, modifier: Modifier = Modifier, search: Boolean = false, number: Boolean = false,
-    error: String? = null, onChange: (String) -> Unit,
+    error: String? = null, lines: Int = 1, onChange: (String) -> Unit,
 ) {
     val focus = LocalFocusManager.current
     OutlinedTextField(
-        value, onChange, modifier.fillMaxWidth(), singleLine = true, shape = ControlShape, label = { Text(label) }, isError = error != null,
+        value, onChange, modifier.fillMaxWidth(), singleLine = lines == 1, maxLines = lines, shape = ControlShape, label = { Text(label) }, isError = error != null,
         supportingText = error?.let { { Text(it) } },
         leadingIcon = if (search) { { Icon(AppIcons.Search, null, Modifier.size(20.dp), tint = Yaru.TextSecondary) } } else null,
         trailingIcon = if (search && value.isNotEmpty()) { { IconAction(AppIcons.Close, "Clear") { onChange("") } } } else null,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text,
-            imeAction = if (search) ImeAction.Search else ImeAction.Next,
+            imeAction = if (search) ImeAction.Search else if (lines > 1) ImeAction.Default else ImeAction.Next,
         ),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         colors = OutlinedTextFieldDefaults.colors(
