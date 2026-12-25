@@ -34,5 +34,6 @@ object AppIcons {
     val Image = line("image", "M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5 5 4.5", circle(15.5f, 9f, 1.2f))
     val Edit = line("edit", "M4 20l1-4L16.5 4.5l3 3L8 19l-4 1z")
     val Trash = line("trash", "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3")
+    val Chat = line("chat", "M4 5h16v11h-8l-4.5 4V16H4z")
     val Library = line("library", "M4 4h4v15H4zM8 7h4v12H8zM13.5 7.8l3.8-1.2 3.6 11.4-3.8 1.2zM3 22h18")
 }

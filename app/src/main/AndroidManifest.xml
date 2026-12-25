@@ -10,6 +10,11 @@
     <!-- Dal secondo aggiornamento in poi, su Android 12+, installazione senza conferma. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
+    <!-- Il libraio passa la domanda all'app Claude. -->
+    <queries>
+        <package android:name="com.anthropic.claude" />
+    </queries>
+
     <application
         android:name=".RossLibraryApp"
         android:allowBackup="true"

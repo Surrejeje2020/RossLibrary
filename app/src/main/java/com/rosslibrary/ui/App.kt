@@ -70,6 +70,7 @@ fun App(model: AppViewModel) {
     var bookId by rememberSaveable { mutableStateOf<Long?>(null) }
     var replacing by rememberSaveable { mutableStateOf<Int?>(null) }
     var detailTab by rememberSaveable { mutableStateOf(0) }
+    var request by rememberSaveable { mutableStateOf("") }
     var libraryQuery by rememberSaveable { mutableStateOf("") }
     var choosingEdition by rememberSaveable { mutableStateOf(false) }
     var subject by rememberSaveable { mutableStateOf("") }
@@ -190,8 +191,14 @@ fun App(model: AppViewModel) {
                             detailTab = 0
                             screen = DETAIL
                         }
-                    } else {
+                    } else if (page == 1) {
                         FindScreen(model, books.orEmpty()) { open(context, it) }
+                    } else {
+                        LibrarianScreen(books.orEmpty(), request, { request = it }, model.library::coverOf) {
+                            bookId = it.id
+                            detailTab = 1
+                            screen = DETAIL
+                        }
                     }
                 }
                 NavBar(page) { page = it }
@@ -222,6 +229,7 @@ private fun NavBar(page: Int, onPage: (Int) -> Unit) {
         Row(Modifier.navigationBarsPadding().fillMaxWidth().padding(6.dp), Arrangement.spacedBy(8.dp)) {
             NavItem("Library", AppIcons.Library, page == 0, Modifier.weight(1f)) { onPage(0) }
             NavItem("Find", AppIcons.Search, page == 1, Modifier.weight(1f)) { onPage(1) }
+            NavItem("Librarian", AppIcons.Chat, page == 2, Modifier.weight(1f)) { onPage(2) }
         }
     }
 }

@@ -45,5 +45,5 @@
 ## Prossime versioni (richieste il 25 dicembre 2026)
 
 1. **0.4.0, trama e parole chiave (fatta).** Nella pagina del libro, una scheda con la quarta di copertina e gli hashtag, modificabili. Fonti provate: Apple Books per la quarta in italiano (8 libri su 9; da qui a volte rifiuta le richieste con 403), Open Library per gli argomenti (in inglese, da ripulire), voce Dewey.
-2. **0.5.0, il libraio.** Terza pagina accanto a Library e Find: si scrive un argomento e si ottengono i libri propri non ancora letti su quel tema e libri nuovi, senza quelli già posseduti. Esempio: Jugoslavia. L'utente ha chiesto se può essere un'IA che parte dal suo catalogo e da quello che scrive: da decidere.
+2. **0.5.0, il libraio (fatta).** Terza pagina accanto a Library e Find: si scrive un argomento e si ottengono i libri propri non ancora letti su quel tema e libri nuovi, senza quelli già posseduti. Esempio: Jugoslavia. È un'IA che parte dal catalogo e da quello che si scrive. Per ora l'utente ha scelto la versione gratuita: la domanda passa all'app Claude. L'IA dentro l'app, con chiave a consumo, resta possibile più avanti.
 3. **Dopo.** Suggerimenti a partire da alcuni libri selezionati nella libreria.

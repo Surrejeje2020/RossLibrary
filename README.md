@@ -21,6 +21,10 @@ Se il catalogo non ha il codice Dewey di un libro, **Find a shelf** nella sua sc
 
 La scheda **Back cover** di un libro mostra la quarta, da Apple Books in italiano oppure da Open Library, e le parole chiave. Queste vengono dallo scaffale Dewey, dai generi, dagli argomenti di Open Library tradotti con un piccolo elenco e dai nomi citati nella quarta. Testo e parole chiave si possono correggere, e da quel momento la ricerca automatica non li tocca. La coda in sottofondo fa un libro ogni 3,5 secondi, perché Apple limita le richieste; se rifiuta, si riprova al prossimo avvio.
 
+## Il libraio
+
+Nella pagina **Librarian** si scrive che cosa si vorrebbe leggere. L'app mostra subito i propri libri non letti che c'entrano (ricerca sul telefono, per parole con la stessa radice). **Ask Claude** apre l'app Claude con una domanda già pronta, che contiene la richiesta e il catalogo: titoli, autori, parole chiave, letto o no. Non serve una chiave API; l'invio lo decide l'utente nell'app Claude. Se l'app manca si apre il menu Condividi, e **Copy the question** copia il testo.
+
 ## Copia di sicurezza
 
 Da **About** si salvano tutti i libri in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
