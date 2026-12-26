@@ -47,7 +47,7 @@ I desideri stanno nel filtro **Wishlist** della Library, separati dai libri poss
 
 ## Ce l'ho già?
 
-**+ → Do I have it? Check a book** apre la fotocamera. Se il codice a barre è quello di un libro salvato con lo stesso ISBN, la risposta è immediata e non serve la rete. Altrimenti si cerca il libro nel catalogo e si confrontano titolo e autore, quindi anche un'edizione diversa viene riconosciuta. Un libro posseduto in un'altra lingua, o con un altro titolo, non si riconosce.
+**+ → Do I have it? Check a book** apre la fotocamera. Se il codice a barre è quello di un libro salvato con lo stesso ISBN, la risposta è immediata e non serve la rete. Altrimenti si cerca il libro nel catalogo e si confrontano titolo e autore, quindi anche un'edizione diversa viene riconosciuta. Se il codice non è fra i libri salvati e manca la rete, l'app lo dice invece di rispondere di no. Un libro posseduto in un'altra lingua, o con un altro titolo, non si riconosce.
 
 ## Prestiti e statistiche
 
@@ -59,7 +59,7 @@ Segnando un libro come letto l'app salva la data di oggi. Fanno eccezione i libr
 
 Da **About** si salvano tutti i libri, con quarte, parole chiave, voti, note, prestiti, date e lista dei desideri, in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
 
-**Turn on automatic backup** fa scegliere una volta un file, sul telefono o su Google Drive se il telefono lo propone. L'app lo sostituisce quando viene aperta, se è passata una settimana. Se la libreria è vuota o si è più che dimezzata il file non viene toccato e in cima alla Library compare un avviso, così un guasto non cancella una copia buona. Dopo aver reinstallato l'app il file va scelto di nuovo.
+**Turn on automatic backup** fa scegliere una volta un file, sul telefono o su Google Drive se il telefono lo propone. L'app lo sostituisce quando viene aperta, se è passata una settimana. Se la libreria è vuota o si è più che dimezzata il file non viene toccato e in cima alla Library compare un avviso, così un guasto non cancella una copia buona. **Back up now** la fa subito, anche con una libreria ridotta, ma mai vuota. Dopo aver reinstallato l'app il file va scelto di nuovo.
 
 ## Compilare
 
