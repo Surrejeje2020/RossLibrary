@@ -25,10 +25,12 @@ class MainActivity : ComponentActivity() {
         setContent { RossLibraryTheme { App(model) } }
     }
 
-    /** Al ritorno dalle impostazioni, l'aggiornamento in attesa del permesso riprende. */
+    /** Al ritorno dalle impostazioni, l'aggiornamento in attesa del permesso riprende. Qui parte anche la copia settimanale. */
     override fun onResume() {
         super.onResume()
-        (application as RossLibraryApp).updates.onResume()
+        val app = application as RossLibraryApp
+        app.updates.onResume()
+        app.autoBackup.onOpen()
     }
 
     override fun onNewIntent(intent: Intent) {

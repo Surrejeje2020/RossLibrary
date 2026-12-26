@@ -72,7 +72,12 @@ class Library(
 
     suspend fun setNotes(id: Long, notes: String) = dao.setNotes(id, notes)
 
-    suspend fun setRead(id: Long, read: Boolean) = dao.setRead(id, read)
+    suspend fun setRead(book: Book, read: Boolean) = dao.setRead(book.id, read, if (read) finishedAt(book, System.currentTimeMillis()) else 0)
+
+    suspend fun setReadAt(id: Long, readAt: Long) = dao.setRead(id, true, readAt)
+
+    /** [to] vuoto: il libro è tornato. */
+    suspend fun setLoan(id: Long, to: String, since: Long) = dao.setLoan(id, to, if (to.isEmpty()) 0 else since)
 
     suspend fun delete(book: Book) {
         dao.delete(book.id)
@@ -118,7 +123,11 @@ class Library(
         }
     }
 
-    private companion object {
-        const val ABOUT_PAUSE_MS = 3500L
+    companion object {
+        private const val ABOUT_PAUSE_MS = 3500L
+        private const val JUST_ADDED_MS = 2 * 24 * 60 * 60 * 1000L
+
+        /** Chi segna letto un libro appena catalogato di solito l'ha letto anni prima: la data resta da dire. */
+        fun finishedAt(book: Book, now: Long): Long = if (now - book.addedAt < JUST_ADDED_MS) 0 else now
     }
 }

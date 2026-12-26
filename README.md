@@ -18,11 +18,14 @@ Android 8 o successivo. I testi dell'app sono in inglese. Kotlin, Compose e Room
 - **Librarian**: si scrive che cosa si vorrebbe leggere e si ricevono proposte fra i propri libri e, con l'app Claude, fra quelli nuovi. Si può partire da libri scelti.
 - **Wishlist**: i libri che si vorrebbero avere, controllati nel catalogo.
 - **Voto e note** personali per ogni libro.
-- **Copia di sicurezza** della libreria in un file.
+- **Do I have it?**: in libreria si fotografa un codice a barre e l'app dice se il libro è già in casa.
+- **Prestiti**: a chi è stato dato un libro e da quando.
+- **Statistiche**: libri finiti ogni anno, scaffali più e meno letti, autori, voto medio.
+- **Copia di sicurezza** della libreria in un file, anche automatica ogni settimana.
 
 ## Dati e privacy
 
-La libreria sta sul telefono e non serve un account. Le foto vengono lette sul telefono e non inviate; le statistiche d'uso di ML Kit sono disattivate. Per completare le schede l'app manda titoli, autori e ISBN ai servizi che interroga: OPAC SBN, Open Library, Apple e LibriVox. L'app passa il catalogo intero ad altri solo se lo decide l'utente, con **Ask Claude**, **Copy the question** o la copia di sicurezza. Se sul telefono è attivo il backup di Android, può comprendere anche i dati dell'app.
+La libreria sta sul telefono e non serve un account. Le foto vengono lette sul telefono e non inviate; le statistiche d'uso di ML Kit sono disattivate. Per completare le schede l'app manda titoli, autori e ISBN ai servizi che interroga: OPAC SBN, Open Library, Apple e LibriVox. L'app passa il catalogo intero ad altri solo se lo decide l'utente, con **Ask Claude**, **Copy the question** o la copia di sicurezza. Il nome di chi ha un libro in prestito resta nella libreria e nelle copie: nella domanda per Claude c'è solo che il libro è prestato. Se sul telefono è attivo il backup di Android, può comprendere anche i dati dell'app.
 
 ## Scaffale ed edizione
 
@@ -42,9 +45,21 @@ La domanda chiede a Claude di chiudere con i libri nuovi, uno per riga, nella fo
 
 I desideri stanno nel filtro **Wishlist** della Library, separati dai libri posseduti. **I have it** li sposta in libreria con le note già scritte; lo stesso succede aggiungendo il libro in un altro modo, per esempio con una foto. I libri letti hanno un voto da 1 a 5; toccando di nuovo lo stesso voto si toglie. Le note si possono scrivere anche sui desideri.
 
+## Ce l'ho già?
+
+**+ → Do I have it? Check a book** apre la fotocamera. Se il codice a barre è quello di un libro salvato con lo stesso ISBN, la risposta è immediata e non serve la rete. Altrimenti si cerca il libro nel catalogo e si confrontano titolo e autore, quindi anche un'edizione diversa viene riconosciuta. Un libro posseduto in un'altra lingua, o con un altro titolo, non si riconosce.
+
+## Prestiti e statistiche
+
+**Lend it**, nella scheda di un libro, registra a chi e da quando; i libri fuori casa compaiono in cima alla Library finché non si tocca **It's back**.
+
+Segnando un libro come letto l'app salva la data di oggi. Fanno eccezione i libri aggiunti da meno di due giorni, che di solito sono stati letti tempo prima: lì la data resta vuota. Si corregge toccando **Finished**. Il grafico per anno conta solo i libri con una data e mostra al massimo dieci anni.
+
 ## Copia di sicurezza
 
-Da **About** si salvano tutti i libri, con quarte, parole chiave, voti, note e lista dei desideri, in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
+Da **About** si salvano tutti i libri, con quarte, parole chiave, voti, note, prestiti, date e lista dei desideri, in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
+
+**Turn on automatic backup** fa scegliere una volta un file, sul telefono o su Google Drive se il telefono lo propone. L'app lo sostituisce quando viene aperta, se è passata una settimana. Se la libreria è vuota o si è più che dimezzata il file non viene toccato e in cima alla Library compare un avviso, così un guasto non cancella una copia buona. Dopo aver reinstallato l'app il file va scelto di nuovo.
 
 ## Compilare
 
@@ -94,6 +109,7 @@ In locale: `scripts/release.sh` con un file `keystore.properties` (`storeFile`, 
 
 | Versione | Novità |
 |---|---|
+| [0.7.0](note-di-rilascio/0.7.0.md) | Copia automatica, prestiti, "Ce l'ho già?", statistiche |
 | [0.6.0](note-di-rilascio/0.6.0.md) | Lista dei desideri, consigli da libri scelti, voti e note |
 | [0.5.0](note-di-rilascio/0.5.0.md) | Il libraio, anche con l'app Claude |
 | [0.4.0](note-di-rilascio/0.4.0.md) | Quarta di copertina e parole chiave |

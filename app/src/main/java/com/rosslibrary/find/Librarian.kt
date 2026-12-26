@@ -73,6 +73,7 @@ object Librarian {
         append("- ").append(b.title)
         if (b.author.isNotBlank()) append(", ").append(b.author)
         b.tagList().take(TAGS_PER_BOOK).takeIf { it.isNotEmpty() }?.let { append(" [").append(it.joinToString(", ")).append("]") }
+        if (b.lentTo.isNotEmpty()) append(", in prestito a qualcuno")
         if (b.read && b.rating > 0) append(", voto ${b.rating}/5")
         if (b.notes.isNotBlank()) append(", note: ").append(b.notes.replace(Regex("\\s+"), " ").take(MAX_NOTES))
         appendLine()

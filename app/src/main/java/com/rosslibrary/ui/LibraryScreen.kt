@@ -46,11 +46,12 @@ import java.io.File
 @Composable
 fun LibraryScreen(
     books: List<Book>?, wishes: List<Book>, filter: Int, onFilter: (Int) -> Unit, query: String, onQuery: (String) -> Unit, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit, onBought: (Book) -> Unit,
-    update: String?, onAbout: () -> Unit, onOpen: (Book) -> Unit,
+    update: String?, backupProblem: Boolean, onAbout: () -> Unit, onStats: () -> Unit, onOpen: (Book) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Library", start = { IconAction(AppIcons.Info, "About", onAbout) }, end = { IconAction(AppIcons.Plus, "Add books", onAdd) })
         if (update != null) PrimaryButton("Version $update is available", Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp), onClick = onAbout)
+        if (backupProblem) FlatButton("The automatic backup needs you", Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp), icon = AppIcons.Info, onClick = onAbout)
         if (books == null) return
         if (books.isEmpty() && wishes.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(28.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -69,6 +70,24 @@ fun LibraryScreen(
             item {
                 Field(query, "Title, author or keyword", search = true, onChange = onQuery)
                 Segments(listOf("All", "To read", "Read", "Wishlist"), filter, Modifier.padding(top = 12.dp), onFilter)
+            }
+            if (filter == 0 && query.isBlank() && books.isNotEmpty()) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp).clickable(role = Role.Button, onClickLabel = "Open statistics", onClick = onStats).padding(horizontal = 4.dp, vertical = 12.dp)) {
+                        Text("${books.size} books · ${books.count { it.read }} read", Modifier.weight(1f), color = Yaru.TextSecondary, fontSize = 14.sp)
+                        Text("Statistics", color = Yaru.AccentText, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    }
+                }
+                val lent = books.filter { it.lentTo.isNotEmpty() }.sortedBy { it.lentAt }
+                if (lent.isNotEmpty()) item {
+                    Text("On loan", Modifier.padding(start = 4.dp, top = 6.dp, bottom = 8.dp).semantics { heading() }, color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    ListCard {
+                        lent.forEachIndexed { i, b ->
+                            if (i > 0) RowDivider()
+                            TwoLines(b.title, "${b.lentTo} · since ${day(b.lentAt)}", Modifier.fillMaxWidth().clickable { onOpen(b) }.padding(horizontal = 14.dp, vertical = 12.dp))
+                        }
+                    }
+                }
             }
             if (shelves.isEmpty()) item {
                 if (filter == WISHLIST && wishes.isEmpty()) {
@@ -116,7 +135,7 @@ private fun Folder() = Box(Modifier.size(26.dp, 22.dp)) {
 private fun BookRow(b: Book, cover: File?, onToggle: () -> Unit, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Cover(b.title, b.author, cover)
-        TwoLines(b.title, joinDetails(b.author, b.dewey.ifEmpty { if (b.pending) "looking up the shelf…" else "" }, if (b.rating > 0 && b.read) "${b.rating}/5" else ""), Modifier.weight(1f))
+        TwoLines(b.title, joinDetails(b.author, b.dewey.ifEmpty { if (b.pending) "looking up the shelf…" else "" }, if (b.rating > 0 && b.read) "${b.rating}/5" else "", if (b.lentTo.isNotEmpty()) "lent to ${b.lentTo}" else ""), Modifier.weight(1f))
         Box(Modifier.clickable(role = Role.Button, onClickLabel = if (b.wished) "Move to library" else if (b.read) "Mark as to read" else "Mark as read", onClick = onToggle).padding(horizontal = 8.dp, vertical = 12.dp)) {
             Tag(if (b.wished) "I have it" else if (b.read) "Read" else "To read", b.read)
         }
@@ -134,7 +153,7 @@ fun shelves(books: List<Book>, query: String, filter: Int): List<Pair<Int?, List
 
 @Composable
 fun DetailScreen(
-    b: Book, cover: File?, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onBought: () -> Unit, onRating: (Int) -> Unit, onNotes: () -> Unit, onSimilar: () -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
+    b: Book, cover: File?, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onBought: () -> Unit, onRating: (Int) -> Unit, onNotes: () -> Unit, onReadAt: (Long) -> Unit, onLend: () -> Unit, onReturned: () -> Unit, onSimilar: () -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -155,7 +174,9 @@ fun DetailScreen(
             }
             if (b.wished) PrimaryButton("I have it: move to library", icon = AppIcons.Library, onClick = onBought)
             else Segments(listOf("To read", "Read"), if (b.read) 1 else 0) { onRead(it == 1) }
+            if (b.read && !b.wished) ReadDateRow(b, onReadAt)
             MineCard(b, onRating, onNotes)
+            if (b.lentTo.isNotEmpty()) LoanCard(b, onReturned)
             ListCard {
                 val shelf = Dewey.classOf(b.dewey)
                 InfoRow("Shelf", shelf?.let { "${it}00 · ${Dewey.classes[it]}" } ?: "Not classified")
@@ -174,6 +195,7 @@ fun DetailScreen(
             else FlatButton("Change shelf", icon = AppIcons.Library, onClick = onShelf)
             FlatButton(if (b.publisher.isEmpty()) "Choose publisher and edition" else "Change edition", icon = AppIcons.Edit, onClick = onEdition)
             PrimaryButton("Find ebook or audiobook", icon = AppIcons.Search, onClick = onFind)
+            if (!b.wished && b.lentTo.isEmpty()) FlatButton("Lend it", icon = AppIcons.Lend, onClick = onLend)
             if (!b.wished) FlatButton("Find something like this", icon = AppIcons.Chat, onClick = onSimilar)
             FlatButton(if (b.wished) "Remove from wishlist" else "Remove from library", icon = AppIcons.Trash) { confirm = true }
         }

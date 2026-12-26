@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rosslibrary.BuildConfig
+import com.rosslibrary.data.AutoBackup
 import com.rosslibrary.update.UpdateInfo
 import com.rosslibrary.update.UpdateManager
 import com.rosslibrary.update.UpdateState
@@ -59,6 +60,8 @@ private fun BackupCard(model: AppViewModel, hasBooks: Boolean) {
     val message by model.backupMessage.collectAsStateWithLifecycle()
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(model::saveBackup) }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::restoreBackup) }
+    val auto by model.autoBackup.state.collectAsStateWithLifecycle()
+    val choose = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(model.autoBackup::enable) }
     fun pick(open: () -> Unit) = try {
         open()
     } catch (_: ActivityNotFoundException) {
@@ -71,6 +74,24 @@ private fun BackupCard(model: AppViewModel, hasBooks: Boolean) {
             message?.let { Text(it, Modifier.padding(horizontal = 4.dp), color = Yaru.AccentText, fontSize = 14.sp) }
             PrimaryButton("Save a backup", enabled = hasBooks) { pick { save.launch("RossLibrary-${LocalDate.now()}.json") } }
             // Alcune app di file non riconoscono il tipo JSON: si mostrano tutti e il contenuto si controlla dopo.
+            RowDivider()
+            Text("Every week, by itself", color = Yaru.Text, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+            val a = auto
+            if (a == null) {
+                Note("Choose a file once, on this phone or on Google Drive if it is offered. The app updates it every week, when you open it. On Drive it is safe even if you lose the phone.")
+                FlatButton("Turn on automatic backup") { pick { choose.launch("RossLibrary-auto.json") } }
+            } else {
+                when (a.problem) {
+                    AutoBackup.Problem.NOT_WRITTEN -> Text("The last automatic backup did not work. Try again, or choose another file.", Modifier.padding(horizontal = 4.dp), color = Yaru.AccentText, fontSize = 14.sp)
+                    AutoBackup.Problem.SHRUNK -> Text("Your library is much smaller than in the last backup, so the file was not replaced. If this is right, tap “Back up now”.", Modifier.padding(horizontal = 4.dp), color = Yaru.AccentText, fontSize = 14.sp)
+                    null -> Unit
+                }
+                Note("File: ${a.file}. " + if (a.last > 0) "Last backup: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(a.last))}." else "No backup yet.")
+                FlatButton("Back up now", onClick = model.autoBackup::now)
+                FlatButton("Choose another file") { pick { choose.launch("RossLibrary-auto.json") } }
+                FlatButton("Turn off", onClick = model.autoBackup::disable)
+            }
+            RowDivider()
             FlatButton("Restore a backup") { pick { restore.launch(arrayOf("*/*")) } }
         }
     }

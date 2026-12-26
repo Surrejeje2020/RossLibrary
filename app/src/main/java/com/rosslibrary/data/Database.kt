@@ -46,6 +46,11 @@ data class Book(
     /** Da 1 a 5; zero: nessun voto. */
     @ColumnInfo(defaultValue = "0") val rating: Int = 0,
     @ColumnInfo(defaultValue = "") val notes: String = "",
+    /** A chi è prestato; vuoto se è in casa. */
+    @ColumnInfo(defaultValue = "") val lentTo: String = "",
+    @ColumnInfo(defaultValue = "0") val lentAt: Long = 0,
+    /** Quando è stato finito; zero se non si sa. */
+    @ColumnInfo(defaultValue = "0") val readAt: Long = 0,
 ) {
     fun tagList(): List<String> = tags.split('\n').filter { it.isNotEmpty() }
 
@@ -93,8 +98,11 @@ interface BookDao {
     @Query("UPDATE books SET notes = :notes WHERE id = :id")
     suspend fun setNotes(id: Long, notes: String)
 
-    @Query("UPDATE books SET read = :read WHERE id = :id")
-    suspend fun setRead(id: Long, read: Boolean)
+    @Query("UPDATE books SET read = :read, readAt = :readAt WHERE id = :id")
+    suspend fun setRead(id: Long, read: Boolean, readAt: Long)
+
+    @Query("UPDATE books SET lentTo = :to, lentAt = :since WHERE id = :id")
+    suspend fun setLoan(id: Long, to: String, since: Long)
 
     /**
      * Un codice scelto dall'utente non viene mai sostituito da quello del catalogo, e una copertina già
@@ -131,7 +139,7 @@ interface BookDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [Book::class], version = 3, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
+@Database(entities = [Book::class], version = 4, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)])
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 

@@ -7,6 +7,7 @@ import com.rosslibrary.catalog.OpenLibrary
 import com.rosslibrary.catalog.SbnCatalog
 import androidx.core.content.edit
 import com.rosslibrary.catalog.AboutFinder
+import com.rosslibrary.data.AutoBackup
 import com.rosslibrary.data.Library
 import com.rosslibrary.data.LibraryDatabase
 import com.rosslibrary.find.Finder
@@ -35,6 +36,8 @@ class RossLibraryApp : Application() {
     val library by lazy {
         Library(LibraryDatabase.open(this).books(), classifier, AboutFinder(http, openLibrary), File(filesDir, "covers"), scope)
     }
+
+    val autoBackup by lazy { AutoBackup(this, { library }, scope) }
 
     val updates by lazy { UpdateManager(this, OkHttpClient(), Json { ignoreUnknownKeys = true }, UpdateStore(this)) }
 

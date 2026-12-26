@@ -44,7 +44,11 @@ sealed interface PhotoState {
     data class Working(val step: String, override val fromText: Boolean = false) : PhotoState
     data class Failed(val message: String, override val fromText: Boolean = false) : PhotoState
     data class Review(val items: List<ReviewItem>, override val fromText: Boolean = false) : PhotoState
+    data class Checked(val answers: List<Answer>) : PhotoState { override val fromText = false }
 }
+
+/** Risposta a "ce l'ho già?". [own]: il libro in libreria o nei desideri. */
+data class Answer(val found: Found, val own: Book?, val sameEdition: Boolean)
 
 sealed interface SearchState {
     data object Idle : SearchState
@@ -78,6 +82,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val app = app as RossLibraryApp
     val library = this.app.library
     val updates = this.app.updates
+    val autoBackup = this.app.autoBackup
 
     /** Null finché l'elenco non è stato letto. */
     val everything = library.books.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -88,17 +93,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var photoJob: Job? = null
     private var lastPhoto: Uri? = null
 
-    fun readPhoto(uri: Uri) {
+    /** Vero se la foto serve solo a sapere se il libro è già in casa. */
+    var checking = false
+        private set
+
+    fun readPhoto(uri: Uri, check: Boolean = false) {
         lastPhoto = uri
+        checking = check
         photoJob?.cancel()
         photoJob = viewModelScope.launch {
             photo.value = PhotoState.Working("Reading the photo…")
             photo.value = try {
                 val seen = app.reader.read(uri)
+                val isbns = seen.barcodes.mapNotNull(Isbn::normalize).toSet()
+                if (check) {
+                    // Stesso codice: la risposta è certa e non serve la rete.
+                    val same = library.books.first().filter { it.isbn in isbns }.sortedBy { it.wished }.distinctBy { it.isbn }
+                    if (same.isNotEmpty() && same.size == isbns.size) {
+                        photo.value = PhotoState.Checked(same.map { Answer(Found(it.title, null, sure = true, isbn = it.isbn), it, sameEdition = true) })
+                        return@launch
+                    }
+                }
                 photo.value = PhotoState.Working("Looking up the catalogue…")
                 val found = app.identifier.identify(seen)
                 if (found.isEmpty()) {
                     PhotoState.Failed("No text found. Get closer, avoid glare, or photograph the barcode on the back.")
+                } else if (check) {
+                    val mine = library.books.first().sortedBy { it.wished }
+                    PhotoState.Checked(found.map { f -> answer(f, mine) })
                 } else {
                     val owned = known()
                     PhotoState.Review(found.mapIndexed { i, f -> item(i, f, owned) })
@@ -106,17 +128,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IOException) {
-                PhotoState.Failed("The catalogue did not answer. Check your connection and try again.")
+                PhotoState.Failed(
+                    if (check) "This barcode is not in your library, but you could have another edition. The catalogue did not answer: check your connection and try again."
+                    else "The catalogue did not answer. Check your connection and try again.",
+                )
             } catch (_: SecurityException) {
                 PhotoState.Failed("This photo can no longer be opened. Choose it again.")
             }
         }
     }
 
-    fun retryPhoto() { lastPhoto?.let(::readPhoto) }
+    private fun answer(f: Found, mine: List<Book>): Answer {
+        val same = f.isbn?.let { isbn -> mine.firstOrNull { it.isbn == isbn } }
+        val own = same ?: f.record?.let { r -> mine.firstOrNull { workKey(it.title, it.author) == workKey(r) } }
+        return Answer(f, own, sameEdition = same != null)
+    }
+
+    fun retryPhoto() { lastPhoto?.let { readPhoto(it, checking) } }
 
     /** Libri consigliati, scritti "Titolo | Autore": si cercano nel catalogo e si scelgono come quelli di una foto. */
     fun readAnswer(text: String) {
+        checking = false
         photoJob?.cancel()
         val lines = Wishes.parse(text)
         if (lines.isEmpty()) {
@@ -224,7 +256,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setRating(book: Book, rating: Int) { viewModelScope.launch { library.setRating(book.id, rating) } }
     fun setNotes(book: Book, notes: String) { viewModelScope.launch { library.setNotes(book.id, notes) } }
     fun edit(book: Book) { viewModelScope.launch { library.edit(book) } }
-    fun setRead(book: Book, read: Boolean) { viewModelScope.launch { library.setRead(book.id, read) } }
+    fun setRead(book: Book, read: Boolean) { viewModelScope.launch { library.setRead(book, read) } }
+    fun setReadAt(book: Book, date: Long) { viewModelScope.launch { library.setReadAt(book.id, date) } }
+    fun setLoan(book: Book, to: String, since: Long) { viewModelScope.launch { library.setLoan(book.id, to, since) } }
     fun delete(book: Book) { viewModelScope.launch { library.delete(book) } }
 
     /** L'utente ha indicato l'edizione giusta di un libro già in libreria. Lo scaffale scelto resta. */

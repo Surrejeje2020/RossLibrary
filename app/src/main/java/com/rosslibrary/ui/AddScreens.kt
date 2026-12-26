@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,13 +32,14 @@ import com.rosslibrary.catalog.CatalogRecord
 
 @Composable
 fun PhotoScreen(
-    state: PhotoState, onClose: () -> Unit, onRetry: () -> Unit, onNewPhoto: () -> Unit,
+    state: PhotoState, checking: Boolean, answers: @Composable ColumnScope.(List<Answer>) -> Unit, onClose: () -> Unit, onRetry: () -> Unit, onNewPhoto: () -> Unit,
     onToggle: (Int) -> Unit, onChange: (ReviewItem) -> Unit, onAdd: (wished: Boolean) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        HeaderBar(if (state.fromText) "Suggested books" else "Books in the photo", start = { IconAction(AppIcons.Close, "Close", onClose) })
+        HeaderBar(if (checking) "Do I have it?" else if (state.fromText) "Suggested books" else "Books in the photo", start = { IconAction(AppIcons.Close, "Close", onClose) })
         when (state) {
             PhotoState.None -> Unit
+            is PhotoState.Checked -> answers(state.answers)
             is PhotoState.Working -> Centered {
                 CircularProgressIndicator(color = Yaru.Accent)
                 Text(state.step, color = Yaru.Text, fontSize = 16.sp)

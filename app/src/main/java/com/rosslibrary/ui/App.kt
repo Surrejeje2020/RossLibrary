@@ -64,6 +64,8 @@ private const val SHELF = 6
 private const val BACK_COVER = 7
 private const val NOTES = 8
 private const val PICK = 9
+private const val LOAN = 10
+private const val STATS = 11
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -94,14 +96,17 @@ fun App(model: AppViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
     var sheet by rememberSaveable { mutableStateOf(false) }
     // Salvato: mentre la fotocamera è aperta Android può chiudere l'app.
+    var checking by rememberSaveable { mutableStateOf(false) }
+    val autoBackup by model.autoBackup.state.collectAsStateWithLifecycle()
     var shot by rememberSaveable { mutableStateOf<String?>(null) }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val uri = shot
-        if (taken && uri != null) model.readPhoto(Uri.parse(uri))
+        if (taken && uri != null) model.readPhoto(Uri.parse(uri), checking)
     }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(model::readPhoto) }
-    fun takePhoto() {
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let { uri -> model.readPhoto(uri) } }
+    fun openCamera(check: Boolean) {
+        checking = check
         val uri = newPhoto(context)
         shot = uri.toString()
         try {
@@ -110,6 +115,7 @@ fun App(model: AppViewModel) {
             Toast.makeText(context, "No camera app found", Toast.LENGTH_LONG).show()
         }
     }
+    fun takePhoto() = openCamera(check = false)
     fun openSearch(text: String, item: Int? = null, edition: Boolean = false) {
         choosingEdition = edition
         query = text
@@ -138,7 +144,7 @@ fun App(model: AppViewModel) {
     val book = everything?.firstOrNull { it.id == bookId }
     BackHandler(screen != NONE || photo != PhotoState.None || page != 0) {
         when {
-            screen == EDIT || screen == SHELF || screen == BACK_COVER || screen == NOTES || (screen == SEARCH && choosingEdition) -> screen = DETAIL
+            screen == EDIT || screen == SHELF || screen == BACK_COVER || screen == NOTES || screen == LOAN || (screen == SEARCH && choosingEdition) -> screen = DETAIL
             screen == MANUAL -> screen = SEARCH
             screen != NONE -> screen = NONE
             photo != PhotoState.None -> model.closePhoto()
@@ -186,6 +192,11 @@ fun App(model: AppViewModel) {
                 model.setNotes(book, it)
                 screen = DETAIL
             }
+            screen == LOAN && book != null -> LoanScreen(book, onClose = { screen = DETAIL }) { to, since ->
+                model.setLoan(book, to, since)
+                screen = DETAIL
+            }
+            screen == STATS -> StatsScreen(books.orEmpty()) { screen = NONE }
             screen == PICK -> PickScreen(books.orEmpty(), chosen, model.library::coverOf, { chosen = it }) { screen = NONE }
             screen == DETAIL && book != null -> DetailScreen(
                 book, model.library.coverOf(book), detailTab, { detailTab = it },
@@ -202,6 +213,9 @@ fun App(model: AppViewModel) {
                 onBought = { model.bought(book) },
                 onRating = { model.setRating(book, it) },
                 onNotes = { screen = NOTES },
+                onReadAt = { model.setReadAt(book, it) },
+                onLend = { screen = LOAN },
+                onReturned = { model.setLoan(book, "", 0) },
                 onSimilar = {
                     chosen = listOf(book.id)
                     page = 2
@@ -226,8 +240,21 @@ fun App(model: AppViewModel) {
             )
             screen == ABOUT -> AboutScreen(model, hasBooks = !everything.isNullOrEmpty()) { screen = NONE }
             photo != PhotoState.None -> PhotoScreen(
-                photo,
-                onClose = model::closePhoto, onRetry = model::retryPhoto, onNewPhoto = ::takePhoto,
+                photo, model.checking,
+                answers = { list ->
+                    CheckAnswers(
+                        list,
+                        onAdd = { r, wished -> model.add(r, wished); model.closePhoto() },
+                        onBought = { model.bought(it); model.closePhoto() },
+                        onSearch = {
+                            wishing = true
+                            model.closePhoto()
+                            openSearch(it.found.isbn ?: it.found.seenText)
+                        },
+                        onAnother = { openCamera(check = true) },
+                    )
+                },
+                onClose = model::closePhoto, onRetry = model::retryPhoto, onNewPhoto = { openCamera(model.checking) },
                 onToggle = model::toggle, onChange = { openSearch(it.found.isbn ?: it.found.record?.let { r -> "${r.title.substringBefore(": ")} ${r.author}" } ?: it.found.seenText, it.id) },
                 onAdd = { wished ->
                     model.addSelected(wished)
@@ -239,7 +266,7 @@ fun App(model: AppViewModel) {
             else -> Column {
                 Box(Modifier.weight(1f)) {
                     if (page == 0) {
-                        LibraryScreen(books, wishes, libraryFilter, { libraryFilter = it }, libraryQuery, { libraryQuery = it }, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, onBought = model::bought, update = update?.versionName.takeIf { model.updates.enabled }, onAbout = { model.backupMessage.value = null; screen = ABOUT }) {
+                        LibraryScreen(books, wishes, libraryFilter, { libraryFilter = it }, libraryQuery, { libraryQuery = it }, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, onBought = model::bought, update = update?.versionName.takeIf { model.updates.enabled }, backupProblem = autoBackup?.problem != null, onStats = { screen = STATS }, onAbout = { model.backupMessage.value = null; screen = ABOUT }) {
                             bookId = it.id
                             detailTab = 0
                             screen = DETAIL
@@ -273,6 +300,7 @@ fun App(model: AppViewModel) {
                     sheet = false
                     gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
+                FlatButton("Do I have it? Check a book", icon = AppIcons.Barcode) { sheet = false; openCamera(check = true) }
                 FlatButton("Search the catalogue", icon = AppIcons.Search) { sheet = false; wishing = page == 0 && libraryFilter == WISHLIST; openSearch("") }
             }
         }
