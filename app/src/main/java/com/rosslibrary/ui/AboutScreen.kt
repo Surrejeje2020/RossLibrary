@@ -48,7 +48,7 @@ fun AboutScreen(model: AppViewModel, hasBooks: Boolean, onClose: () -> Unit) {
                 }
             }
             BackupCard(model, hasBooks)
-            Note("Catalogue: OPAC SBN. Covers and missing data: Open Library. Photos are read on the phone and never sent.")
+            Note("Catalogue: OPAC SBN. Covers: Open Library and Apple Books. Missing data: Open Library. Photos are read on the phone and never sent.")
             Note("Font: Ubuntu Sans, Ubuntu Font Licence 1.0.")
         }
     }

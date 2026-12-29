@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -49,7 +50,10 @@ fun LibraryScreen(
     update: String?, backupProblem: Boolean, onAbout: () -> Unit, onStats: () -> Unit, onOpen: (Book) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        HeaderBar("Library", start = { IconAction(AppIcons.Info, "About", onAbout) }, end = { IconAction(AppIcons.Plus, "Add books", onAdd) })
+        HeaderBar("Library", start = { IconAction(AppIcons.Info, "About", onAbout) }, end = {
+            IconAction(AppIcons.Camera, "Photograph books", onPhoto)
+            IconAction(AppIcons.Plus, "Add books", onAdd)
+        }, side = 96.dp)
         if (update != null) PrimaryButton("Version $update is available", Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp), onClick = onAbout)
         if (backupProblem) FlatButton("The automatic backup needs you", Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp), icon = AppIcons.Info, onClick = onAbout)
         if (books == null) return
@@ -153,14 +157,17 @@ fun shelves(books: List<Book>, query: String, filter: Int): List<Pair<Int?, List
 
 @Composable
 fun DetailScreen(
-    b: Book, cover: File?, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onBought: () -> Unit, onRating: (Int) -> Unit, onNotes: () -> Unit, onReadAt: (Long) -> Unit, onLend: () -> Unit, onReturned: () -> Unit, onSimilar: () -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
+    b: Book, cover: File?, onCover: () -> Unit, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onBought: () -> Unit, onRating: (Int) -> Unit, onNotes: () -> Unit, onReadAt: (Long) -> Unit, onLend: () -> Unit, onReturned: () -> Unit, onSimilar: () -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Book", start = { IconAction(AppIcons.Back, "Back", onClose) }, end = { IconAction(AppIcons.Edit, "Edit", onEdit) })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Cover(b.title, b.author, cover, large = true)
+                Column(Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClickLabel = "Change the cover", onClick = onCover), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                    Cover(b.title, b.author, cover, large = true)
+                    Text("Change cover", Modifier.padding(bottom = 4.dp), color = Yaru.AccentText, fontSize = 13.sp)
+                }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                     Text(b.title, color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 21.sp)
                     if (b.author.isNotEmpty()) Text(b.author, color = Yaru.Text, fontSize = 16.sp)

@@ -1,6 +1,7 @@
 package com.rosslibrary.ui
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,13 +10,14 @@ import com.rosslibrary.catalog.CatalogRecord
 import com.rosslibrary.catalog.Dewey
 import com.rosslibrary.catalog.Isbn
 import com.rosslibrary.catalog.Suggestion
-import com.rosslibrary.data.Backup
 import com.rosslibrary.data.Book
 import com.rosslibrary.find.Format
 import com.rosslibrary.find.Offer
 import com.rosslibrary.find.Wishes
 import com.rosslibrary.photo.BookIdentifier.Companion.workKey
+import com.rosslibrary.photo.Crop
 import com.rosslibrary.photo.Found
+import com.rosslibrary.photo.coverJpeg
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -175,9 +177,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun closePhoto() {
         photoJob?.cancel()
         photo.value = PhotoState.None
-        // Le foto servono solo al riconoscimento: non restano sul telefono.
-        File(app.cacheDir, "photos").listFiles()?.forEach { it.delete() }
+        clearPhotos()
     }
+
+    /** Le foto servono solo al riconoscimento o al ritaglio: non restano sul telefono. */
+    private fun clearPhotos() { File(app.cacheDir, "photos").listFiles()?.forEach { it.delete() } }
+
+    // --- Copertina
+
+    /** Immagine arrivata con "Condividi" da un'altra app, finché la schermata non la prende. */
+    val sharedImage = MutableStateFlow<Uri?>(null)
+
+    fun startCoverSearch(book: Book) = app.coverSearch.start(book.id)
+    fun endCoverSearch() = app.coverSearch.end()
+
+    /** Il libro per cui si cercava una copertina nel browser, se c'è ancora. */
+    suspend fun coverTarget(): Long? = app.coverSearch.book()?.takeIf { id -> library.books.first().any { it.id == id } }
+
+    fun setCover(book: Book, photo: Bitmap, crop: Crop) {
+        app.coverSearch.end()
+        viewModelScope.launch {
+            message.value = try {
+                library.setCover(book.id, withContext(Dispatchers.Default) { coverJpeg(photo, crop) })
+                null
+            } catch (_: IOException) {
+                "The cover was not saved. Is the phone full?"
+            }
+            // Una foto da riconoscere può essere ancora aperta sotto.
+            if (this@AppViewModel.photo.value == PhotoState.None) clearPhotos()
+        }
+    }
+
+    fun removeCover(book: Book) { viewModelScope.launch { library.setCover(book.id, null) } }
+    fun automaticCover(book: Book) { viewModelScope.launch { library.automaticCover(book.id) } }
 
     /** Opere già presenti: vero se sono in casa, falso se sono solo desiderate. */
     private suspend fun known(): Map<String, Boolean> =
@@ -326,19 +358,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveBackup(uri: Uri) = backup("The backup was not saved. Try again, or choose another place.") {
         val books = library.books.first()
+        val text = library.backup(books)
         // "wt": se si sovrascrive un file più lungo non deve restare la coda di quello vecchio.
         val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("File not available")
-        out.use { it.write(Backup.write(books).toByteArray()) }
+        out.use { it.write(text.toByteArray()) }
         "Backup saved: ${count(books.size)}."
     }
 
     fun restoreBackup(uri: Uri) = backup("This file is not a RossLibrary backup, or it cannot be read. Your library has not changed.") {
         val input = app.contentResolver.openInputStream(uri) ?: throw IOException("File not available")
-        val saved = Backup.read(input.use { it.readBytes() }.decodeToString())
-        val missing = Backup.missing(saved, library.books.first())
-        if (missing.isNotEmpty()) library.add(missing)
-        val present = saved.size - missing.size
-        "Restored: ${count(missing.size)}." + if (present > 0) " Already in your library: $present." else ""
+        val (restored, present) = library.restore(input.use { it.readBytes() }.decodeToString())
+        "Restored: ${count(restored)}." + if (present > 0) " Already in your library: $present." else ""
     }
 
     private fun count(n: Int) = if (n == 1) "1 book" else "$n books"

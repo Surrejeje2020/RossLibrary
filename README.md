@@ -13,7 +13,7 @@ Android 8 o successivo. I testi dell'app sono in inglese. Kotlin, Compose e Room
 
 - **Library**: i libri in ordine Dewey, letti e da leggere, con ricerca per titolo, autore o parola chiave.
 - **Foto → catalogo**: si fotografa una copertina, uno scaffale di dorsi, una pila o il codice a barre sul retro. I titoli trovati nel catalogo OPAC SBN compaiono in un elenco da confermare. Si può anche cercare nel catalogo o aggiungere un libro a mano.
-- **Scheda del libro**: scaffale, edizione, quarta di copertina e parole chiave, tutto modificabile.
+- **Scheda del libro**: copertina, scaffale, edizione, quarta di copertina e parole chiave, tutto modificabile.
 - **Find**: audiolibri su LibriVox, ebook e audiolibri su Apple Books con il prezzo, e link alla ricerca di Project Gutenberg, MLOL, Kobo, Audible e Storytel.
 - **Librarian**: si scrive che cosa si vorrebbe leggere e si ricevono proposte fra i propri libri e, con l'app Claude, fra quelli nuovi. Si può partire da libri scelti.
 - **Wishlist**: i libri che si vorrebbero avere, controllati nel catalogo.
@@ -25,11 +25,17 @@ Android 8 o successivo. I testi dell'app sono in inglese. Kotlin, Compose e Room
 
 ## Dati e privacy
 
-La libreria sta sul telefono e non serve un account. Le foto vengono lette sul telefono e non inviate; le statistiche d'uso di ML Kit sono disattivate. Per completare le schede l'app manda titoli, autori e ISBN ai servizi che interroga: OPAC SBN, Open Library, Apple e LibriVox. L'app passa il catalogo intero ad altri solo se lo decide l'utente, con **Ask Claude**, **Copy the question** o la copia di sicurezza. Il nome di chi ha un libro in prestito resta nella libreria e nelle copie: nella domanda per Claude c'è solo che il libro è prestato. Se sul telefono è attivo il backup di Android, può comprendere anche i dati dell'app.
+La libreria sta sul telefono e non serve un account. Le foto vengono lette sul telefono e non inviate; le statistiche d'uso di ML Kit sono disattivate. Per completare le schede l'app manda titoli, autori e ISBN ai servizi che interroga: OPAC SBN, Open Library, Apple e LibriVox. **Search online** apre Google nel browser con titolo e autore. L'app passa il catalogo intero ad altri solo se lo decide l'utente, con **Ask Claude**, **Copy the question** o la copia di sicurezza. Il nome di chi ha un libro in prestito resta nella libreria e nelle copie: nella domanda per Claude c'è solo che il libro è prestato. Se sul telefono è attivo il backup di Android, può comprendere anche i dati dell'app.
 
 ## Scaffale ed edizione
 
 Se il catalogo non ha il codice Dewey di un libro, **Find a shelf** nella sua scheda propone gli scaffali di altre edizioni, degli altri libri dell'autore e dei libri con un titolo simile, ognuno con il libro da cui viene. Si può anche cercare un argomento o scegliere fra le cento divisioni Dewey. **Choose publisher and edition** collega il libro alla scheda giusta del catalogo.
+
+## Copertine
+
+L'app cerca la copertina su Open Library e poi su Apple Books. Se non c'è, disegna una rilegatura in tela con titolo e autore. Toccando la copertina nella scheda si può scattare una foto, sceglierne una o cercarla online, e poi ritagliarla. Una copertina scelta così non viene più sostituita dalla ricerca automatica.
+
+**Search online** apre nel browser le immagini di Google per titolo e autore. Si apre l'immagine giusta, si tiene premuta e si condivide con RossLibrary: entro mezz'ora va al libro da cui è partita la ricerca. Se era per altro, **Not for this book** la manda al riconoscimento dei libri.
 
 ## Quarta di copertina e parole chiave
 
@@ -57,7 +63,7 @@ Segnando un libro come letto l'app salva la data di oggi. Fanno eccezione i libr
 
 ## Copia di sicurezza
 
-Da **About** si salvano tutti i libri, con quarte, parole chiave, voti, note, prestiti, date e lista dei desideri, in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti; le copertine si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
+Da **About** si salvano tutti i libri, con quarte, parole chiave, voti, note, prestiti, date e lista dei desideri, in un file JSON, dove si preferisce, e si ripristinano. Il ripristino aggiunge solo i libri mancanti e non cambia quelli presenti. Nella copia ci sono anche le copertine scelte dall'utente, rimpicciolite; le altre si riscaricano. Un file estraneo o rovinato viene rifiutato senza toccare la libreria.
 
 **Turn on automatic backup** fa scegliere una volta un file, sul telefono o su Google Drive se il telefono lo propone. L'app lo sostituisce quando viene aperta, se è passata una settimana. Se la libreria è vuota o si è più che dimezzata il file non viene toccato e in cima alla Library compare un avviso, così un guasto non cancella una copia buona. **Back up now** la fa subito, anche con una libreria ridotta, ma mai vuota. Dopo aver reinstallato l'app il file va scelto di nuovo.
 
@@ -109,6 +115,7 @@ In locale: `scripts/release.sh` con un file `keystore.properties` (`storeFile`, 
 
 | Versione | Novità |
 |---|---|
+| [0.7.1](note-di-rilascio/0.7.1.md) | Copertine proprie, tasto fotocamera, elenchi che restano dov'erano |
 | [0.7.0](note-di-rilascio/0.7.0.md) | Copia automatica, prestiti, "Ce l'ho già?", statistiche |
 | [0.6.0](note-di-rilascio/0.6.0.md) | Lista dei desideri, consigli da libri scelti, voti e note |
 | [0.5.0](note-di-rilascio/0.5.0.md) | Il libraio, anche con l'app Claude |

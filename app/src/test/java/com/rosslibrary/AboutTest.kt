@@ -84,9 +84,9 @@ class AboutTest {
 
     @Test fun backupKeepsTextAndKeywords() {
         val b = Book(title = "Seta", author = "Alessandro Baricco", addedAt = 1, blurb = "Un viaggio", blurbSource = "Apple Books", tags = "giappone\nseta", aboutPending = false)
-        assertEquals(b, Backup.read(Backup.write(listOf(b))).single())
+        assertEquals(b, books(Backup.write(listOf(b))).single())
         val old = """{"app":"RossLibrary","format":1,"books":[{"title":"Seta","author":"Alessandro Baricco"}]}"""
-        assertTrue("una copia della 0.2.0 si legge ancora", Backup.read(old).single().aboutPending)
+        assertTrue("una copia della 0.2.0 si legge ancora", books(old).single().aboutPending)
     }
 
     @Test fun anotherBookLosesTheOldText() {
@@ -110,4 +110,6 @@ class AboutTest {
             delay(3500)
         }
     }
+
+    private fun books(text: String) = Backup.read(text).map { it.book }
 }

@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,8 +39,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
@@ -56,15 +62,15 @@ private val ControlShape = RoundedCornerShape(10.dp)
 
 /** Barra del titolo di Yaru: titolo al centro, un comando per lato. */
 @Composable
-fun HeaderBar(title: String, start: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
+fun HeaderBar(title: String, start: (@Composable () -> Unit)? = null, end: (@Composable () -> Unit)? = null, side: Dp = 48.dp) {
     Column(Modifier.background(Yaru.Surface)) {
         Row(Modifier.statusBarsPadding().fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp), Alignment.Center) { start?.invoke() }
+            Box(Modifier.width(side), Alignment.CenterStart) { start?.invoke() }
             Text(
                 title, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.Bold, fontSize = 17.sp,
                 textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Yaru.Text,
             )
-            Box(Modifier.size(48.dp), Alignment.Center) { end?.invoke() }
+            Row(Modifier.width(side), Arrangement.End) { end?.invoke() }
         }
         HorizontalDivider(color = Yaru.Border)
     }
@@ -154,7 +160,7 @@ fun Field(
 
 private val coverColors = listOf(0xFF772953, 0xFF0E8420, 0xFF335280, 0xFFA13905, 0xFF4B6169, 0xFF7764D8).map { Color(it) }
 
-/** Copertina, oppure un dorso colorato con l'iniziale. */
+/** Copertina, oppure una rilegatura in tela con titolo e autore. */
 @Composable
 fun Cover(title: String, author: String, file: File?, large: Boolean = false) {
     val image by produceState<ImageBitmap?>(null, file) {
@@ -163,11 +169,30 @@ fun Cover(title: String, author: String, file: File?, large: Boolean = false) {
     val shape = RoundedCornerShape(4.dp)
     val size = if (large) Modifier.size(92.dp, 132.dp) else Modifier.size(42.dp, 60.dp)
     val shown = image
+    val scale = LocalDensity.current.fontScale
     if (shown != null) {
         Image(shown, null, size.clip(shape), contentScale = ContentScale.Crop)
     } else {
-        Box(size.clip(shape).background(coverColors[(title.length + author.length) % coverColors.size]), Alignment.Center) {
-            Text(title.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = if (large) 40.sp else 18.sp)
+        val gold = Color(0xFFF7E3B5)
+        // Misure fisse: il disegno deve stare nella copertina anche con i caratteri di sistema ingranditi.
+        fun fixed(points: Float) = (points / scale).sp
+        val main = title.substringBefore(": ")
+        // Il titolo è già scritto accanto: per chi ascolta lo schermo sarebbe un doppione.
+        Box(size.clip(shape).background(coverColors[(title.length + author.length) % coverColors.size]).clearAndSetSemantics {}) {
+            Box(Modifier.fillMaxHeight().width(if (large) 7.dp else 3.dp).background(Color.Black.copy(alpha = 0.22f)))
+            Column(
+                Modifier.fillMaxSize().padding(start = if (large) 13.dp else 6.dp, top = if (large) 7.dp else 3.dp, end = if (large) 6.dp else 3.dp, bottom = if (large) 7.dp else 3.dp)
+                    .border(if (large) 1.dp else 0.5.dp, gold.copy(alpha = 0.7f)).padding(if (large) 6.dp else 1.5.dp),
+                Arrangement.SpaceBetween, Alignment.CenterHorizontally,
+            ) {
+                val longest = main.split(' ').maxOf { it.length }
+                val points = if (large) (if (longest > 11) 9.5f else if (longest > 8 || main.length > 40) 11f else 13f) else if (longest > 8) 4.8f else if (longest > 7) 5.7f else 6.5f
+                Text(
+                    main, color = gold, fontWeight = FontWeight.Bold, fontSize = fixed(points), lineHeight = fixed(points * 1.15f), textAlign = TextAlign.Center,
+                    maxLines = 5, overflow = TextOverflow.Ellipsis,
+                )
+                if (large && author.isNotEmpty()) Text(author, color = gold, fontSize = fixed(9f), lineHeight = fixed(10.5f), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

@@ -6,9 +6,10 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** [complete] falso: Apple non ha risposto, conviene riprovare più tardi. */
-data class About(val blurb: String, val source: String, val tags: List<String>, val complete: Boolean)
+/** [complete] falso: Apple non ha risposto, conviene riprovare più tardi. [artwork]: indirizzo della copertina, o vuoto. */
+data class About(val blurb: String, val source: String, val tags: List<String>, val complete: Boolean, val artwork: String = "")
 
 /** Quarta di copertina e parole chiave: Apple Books in italiano, altrimenti Open Library. */
 class AboutFinder(
@@ -20,7 +21,10 @@ class AboutFinder(
     private data class ItunesDto(val results: List<ItunesItem> = emptyList())
 
     @Serializable
-    private data class ItunesItem(val trackName: String = "", val artistName: String = "", val description: String = "", val genres: List<String> = emptyList())
+    private data class ItunesItem(val trackName: String = "", val artistName: String = "", val description: String = "", val genres: List<String> = emptyList(), val artworkUrl100: String = "") {
+        /** Apple dà la miniatura; la stessa immagine esiste più grande, con il lato lungo di 600 punti. */
+        val artwork get() = artworkUrl100.replace("/100x100", "/600x600")
+    }
 
     suspend fun find(title: String, author: String, dewey: String, deweyLabel: String): About {
         val main = title.substringBefore(": ")
@@ -40,8 +44,14 @@ class AboutFinder(
             // I nomi si cercano solo nel testo italiano: in altre lingue le maiuscole seguono altre regole.
             tags = Tags.of(dewey, deweyLabel, apple?.genres.orEmpty(), topics?.subjects.orEmpty(), italian, title, author),
             complete = complete,
+            artwork = apple?.artwork.orEmpty(),
         )
     }
+
+    /** Solo la copertina, per i libri che hanno già quarta e parole chiave. Se Apple non risponde è una [IOException]. */
+    suspend fun artwork(title: String, author: String): String = apple(title.substringBefore(": "), author)?.artwork.orEmpty()
+
+    suspend fun image(address: String): ByteArray = http.bytes(address.toHttpUrlOrNull() ?: throw IOException("Unexpected address"))
 
     private suspend fun apple(title: String, author: String): ItunesItem? {
         val surname = Words.significant(author).lastOrNull().orEmpty()

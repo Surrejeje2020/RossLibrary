@@ -32,6 +32,10 @@ data class Book(
     /** Vero finché il codice Dewey e la copertina non sono stati cercati, per esempio senza rete. */
     val pending: Boolean = true,
     val coverFile: String? = null,
+    /** Copertina scelta o tolta dall'utente: la ricerca automatica non la tocca. */
+    @ColumnInfo(defaultValue = "0") val ownCover: Boolean = false,
+    /** Vero finché non si è cercata la copertina anche su Apple Books. */
+    @ColumnInfo(defaultValue = "1") val coverPending: Boolean = true,
     val read: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
     /** Quarta di copertina e da dove viene; senza provenienza l'ha scritta l'utente. */
@@ -57,7 +61,7 @@ data class Book(
     /** Se il titolo corretto è di un'altra opera, quarta e parole chiave di prima non valgono più. */
     fun renamed(title: String, author: String): Book {
         val b = copy(title = title, author = author)
-        return if (workKey(title, author) == workKey(this.title, this.author)) b else b.copy(blurb = "", blurbSource = "", tags = "", aboutPending = true)
+        return if (workKey(title, author) == workKey(this.title, this.author)) b else b.copy(blurb = "", blurbSource = "", tags = "", aboutPending = true, coverPending = true)
     }
 }
 
@@ -111,9 +115,26 @@ interface BookDao {
     @Query(
         "UPDATE books SET dewey = CASE WHEN dewey = '' THEN :dewey ELSE dewey END, " +
             "deweyLabel = CASE WHEN dewey = '' OR dewey = :dewey THEN :label ELSE deweyLabel END, " +
-            "coverFile = COALESCE(:cover, coverFile), pending = 0 WHERE id = :id AND title = :title AND author = :author",
+            "coverFile = CASE WHEN ownCover = 1 THEN coverFile ELSE COALESCE(:cover, coverFile) END, pending = 0 WHERE id = :id AND title = :title AND author = :author",
     )
     suspend fun classified(id: Long, title: String, author: String, dewey: String, label: String, cover: String?): Int
+
+    @Query("UPDATE books SET coverFile = :file, ownCover = 1 WHERE id = :id")
+    suspend fun setCover(id: Long, file: String?)
+
+    /** Torna alla ricerca automatica della copertina. */
+    @Query("UPDATE books SET coverFile = NULL, ownCover = 0, coverPending = 1, pending = 1 WHERE id = :id")
+    suspend fun askCover(id: Long)
+
+    /** Copertina di Apple Books: solo se il libro non ne ha un'altra. */
+    @Query(
+        "UPDATE books SET coverFile = CASE WHEN ownCover = 0 AND coverFile IS NULL THEN :file ELSE coverFile END, coverPending = 0 " +
+            "WHERE id = :id AND title = :title AND author = :author",
+    )
+    suspend fun coverFound(id: Long, title: String, author: String, file: String?)
+
+    @Query("SELECT * FROM books WHERE coverFile IS NULL AND ownCover = 0 AND coverPending = 1 AND aboutPending = 0 AND pending = 0 ORDER BY addedAt DESC")
+    suspend fun coverless(): List<Book>
 
     @Query("UPDATE books SET dewey = :dewey, deweyLabel = :label WHERE id = :id")
     suspend fun setDewey(id: Long, dewey: String, label: String)
@@ -139,7 +160,7 @@ interface BookDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [Book::class], version = 4, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)])
+@Database(entities = [Book::class], version = 5, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)])
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 

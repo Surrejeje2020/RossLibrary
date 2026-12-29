@@ -73,8 +73,9 @@ class AutoBackup(private val context: Context, private val library: () -> Librar
             Decision.WRITE -> Unit
         }
         val done = try {
+            val text = library().backup(books)
             val out = context.contentResolver.openOutputStream(Uri.parse(prefs.getString(URI, "")), "wt") ?: throw IOException("File not available")
-            out.use { it.write(Backup.write(books).toByteArray()) }
+            out.use { it.write(text.toByteArray()) }
             true
         } catch (_: IOException) {
             false

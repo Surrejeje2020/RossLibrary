@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 
     private fun readShared(intent: Intent) {
         if (intent.action != Intent.ACTION_SEND) return
-        IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let(model::readPhoto)
+        IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { model.sharedImage.value = it }
             ?: intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { model.sharedText.value = it }
     }
 }

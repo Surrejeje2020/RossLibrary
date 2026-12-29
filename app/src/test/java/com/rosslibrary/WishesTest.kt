@@ -52,12 +52,12 @@ class WishesTest {
 
     @Test fun backupKeepsWishesRatingsAndNotes() {
         val read = Book(title = "Seta", author = "Alessandro Baricco", read = true, rating = 4, notes = "riga\ndue", addedAt = 1)
-        val back = Backup.read(Backup.write(listOf(wish, read)))
+        val back = books(Backup.write(listOf(wish, read)))
         assertTrue(back[0].wished)
         assertEquals(read, back[1])
         assertEquals("un desiderio già comprato non torna", listOf(read), Backup.missing(back, listOf(wish.copy(wished = false))))
         assertEquals(1, Backup.missing(listOf(wish.copy(wished = false)), listOf(wish)).size)
-        assertFalse(Backup.read("""{"app":"RossLibrary","format":1,"books":[{"title":"Seta"}]}""").single().wished)
+        assertFalse(books("""{"app":"RossLibrary","format":1,"books":[{"title":"Seta"}]}""").single().wished)
     }
 
     @Test fun questionStartsFromChosenBooks() {
@@ -82,4 +82,6 @@ class WishesTest {
             Line("Café Europa", "Slavenka Drakulić"), Line("Le Marlboro di Sarajevo", "Miljenko Jergović"),
         )) println("LIVE ${l.title} -> ${Wishes.find(c, l)}")
     }
+
+    private fun books(text: String) = Backup.read(text).map { it.book }
 }

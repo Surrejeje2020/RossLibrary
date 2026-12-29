@@ -2,11 +2,12 @@ package com.rosslibrary.data
 
 import com.rosslibrary.photo.BookIdentifier.Companion.workKey
 import java.io.IOException
+import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/** Copia di sicurezza in JSON leggibile. Le copertine non ci sono: dopo il ripristino si riscaricano. */
+/** Copia di sicurezza in JSON leggibile. Ci sono solo le copertine scelte dall'utente: le altre si riscaricano. */
 object Backup {
     private const val APP = "RossLibrary"
 
@@ -37,16 +38,20 @@ object Backup {
         val lentTo: String = "",
         val lentAt: Long = 0,
         val readAt: Long = 0,
+        /** Immagine JPEG in base64. */
+        val cover: String? = null,
     )
+
+    class Saved(val book: Book, val cover: ByteArray?)
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
-    fun write(books: List<Book>): String = json.encodeToString(
-        FileDto(APP, FORMAT, books.map { BookDto(it.title, it.author, it.publisher, it.year, it.isbn, it.bid, it.dewey, it.deweyLabel, it.read, it.addedAt, it.blurb, it.blurbSource, it.tagList(), it.wished, it.rating, it.notes, it.lentTo, it.lentAt, it.readAt) }),
+    fun write(books: List<Book>, cover: (Book) -> ByteArray? = { null }): String = json.encodeToString(
+        FileDto(APP, FORMAT, books.map { BookDto(it.title, it.author, it.publisher, it.year, it.isbn, it.bid, it.dewey, it.deweyLabel, it.read, it.addedAt, it.blurb, it.blurbSource, it.tagList(), it.wished, it.rating, it.notes, it.lentTo, it.lentAt, it.readAt, cover(it)?.let(Base64.getEncoder()::encodeToString)) }),
     )
 
     /** Un file di altro tipo, rovinato o di una versione futura è una [IOException]: la libreria non viene toccata. */
-    fun read(text: String): List<Book> {
+    fun read(text: String): List<Saved> {
         val file = try {
             json.decodeFromString<FileDto>(text)
         } catch (e: SerializationException) {
@@ -55,7 +60,7 @@ object Backup {
         if (file.app != APP) throw IOException("Not a RossLibrary backup")
         if (file.format > FORMAT) throw IOException("Backup from a newer version")
         return file.books.filter { it.title.isNotBlank() }.map {
-            Book(
+            val book = Book(
                 title = it.title, author = it.author, publisher = it.publisher, year = it.year, isbn = it.isbn, bid = it.bid,
                 dewey = it.dewey, deweyLabel = it.deweyLabel, read = it.read, addedAt = it.addedAt,
                 blurb = it.blurb, blurbSource = it.blurbSource, tags = it.tags.joinToString("\n"),
@@ -63,6 +68,8 @@ object Backup {
                 wished = it.wished, rating = it.rating.coerceIn(0, 5), notes = it.notes,
                 lentTo = it.lentTo, lentAt = it.lentAt, readAt = it.readAt,
             )
+            // Una copertina rovinata non deve impedire di riavere i libri.
+            Saved(book, it.cover?.let { c -> runCatching { Base64.getDecoder().decode(c) }.getOrNull() })
         }
     }
 

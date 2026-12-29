@@ -2,14 +2,11 @@ package com.rosslibrary.photo
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.net.Uri
-import androidx.exifinterface.media.ExifInterface
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -23,7 +20,6 @@ import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
-import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -32,7 +28,7 @@ import kotlinx.coroutines.withContext
 class PhotoReader(private val context: Context) {
 
     suspend fun read(uri: Uri): PhotoText = withContext(Dispatchers.Default) {
-        val photo = load(uri)
+        val photo = loadPhoto(context, uri, MAX_SIDE)
         val ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val codes = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_EAN_13).build())
         try {
@@ -71,24 +67,6 @@ class PhotoReader(private val context: Context) {
             canvas.drawPath(path, paint)
         }
         return photo
-    }
-
-    private fun load(uri: Uri): Bitmap {
-        val resolver = context.contentResolver
-        fun open() = resolver.openInputStream(uri) ?: throw IOException("Photo not available")
-        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        open().use { BitmapFactory.decodeStream(it, null, size) }
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = 1
-            inMutable = true
-            while (max(size.outWidth, size.outHeight) / inSampleSize > MAX_SIDE) inSampleSize *= 2
-        }
-        val bitmap = open().use { BitmapFactory.decodeStream(it, null, options) } ?: throw IOException("Photo not readable")
-        val degrees = open().use { ExifInterface(it).rotationDegrees }
-        if (degrees == 0) return bitmap
-        val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
-        if (turned !== bitmap) bitmap.recycle()
-        return turned
     }
 
     private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->

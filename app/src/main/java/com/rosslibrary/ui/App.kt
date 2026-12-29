@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +51,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rosslibrary.data.Book
+import com.rosslibrary.data.CoverSearch
 import com.rosslibrary.find.Wishes
+import com.rosslibrary.photo.Crop
 import java.io.File
 
 /** Schermate sopra le due pagine principali. Il numero è l'id del libro o della riga della foto. */
@@ -66,6 +69,7 @@ private const val NOTES = 8
 private const val PICK = 9
 private const val LOAN = 10
 private const val STATS = 11
+private const val CROP = 12
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -99,21 +103,56 @@ fun App(model: AppViewModel) {
     var checking by rememberSaveable { mutableStateOf(false) }
     val autoBackup by model.autoBackup.state.collectAsStateWithLifecycle()
     var shot by rememberSaveable { mutableStateOf<String?>(null) }
+    val sharedImage by model.sharedImage.collectAsStateWithLifecycle()
+    var coverSheet by rememberSaveable { mutableStateOf(false) }
+    // Immagine da ritagliare per la copertina, e se arriva da un'altra app.
+    var cropping by rememberSaveable { mutableStateOf("") }
+    var cropShared by rememberSaveable { mutableStateOf(false) }
+    var cropWhole by rememberSaveable { mutableStateOf(false) }
+    // Tornando indietro ogni schermata riparte da dove era: elenchi compresi.
+    val places = rememberSaveableStateHolder()
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val uri = shot
         if (taken && uri != null) model.readPhoto(Uri.parse(uri), checking)
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let { uri -> model.readPhoto(uri) } }
-    fun openCamera(check: Boolean) {
-        checking = check
+    fun crop(uri: String, whole: Boolean, fromOutside: Boolean = false) {
+        cropping = uri
+        cropWhole = whole
+        cropShared = fromOutside
+        screen = CROP
+    }
+    val coverCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        shot?.let { if (taken) crop(it, whole = false) }
+    }
+    val coverGallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let { uri -> crop(uri.toString(), whole = true) } }
+    fun shoot(launch: (Uri) -> Unit) {
         val uri = newPhoto(context)
         shot = uri.toString()
         try {
-            camera.launch(uri)
+            launch(uri)
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(context, "No camera app found", Toast.LENGTH_LONG).show()
         }
+    }
+    fun openBook(b: Book, tab: Int) {
+        bookId = b.id
+        detailTab = tab
+        places.removeState("detail")
+        screen = DETAIL
+    }
+    /** La libreria con un altro elenco: si riparte dall'inizio. */
+    fun showLibrary(text: String, filter: Int) {
+        libraryQuery = text
+        libraryFilter = filter
+        places.removeState("page 0")
+        page = 0
+        screen = NONE
+    }
+    fun openCamera(check: Boolean) {
+        checking = check
+        shoot(camera::launch)
     }
     fun takePhoto() = openCamera(check = false)
     fun openSearch(text: String, item: Int? = null, edition: Boolean = false) {
@@ -121,6 +160,7 @@ fun App(model: AppViewModel) {
         query = text
         replacing = item
         model.searchCatalogue(text)
+        places.removeState("search")
         screen = SEARCH
     }
 
@@ -132,6 +172,10 @@ fun App(model: AppViewModel) {
     LaunchedEffect(shared) {
         val text = shared?.trim() ?: return@LaunchedEffect
         model.sharedText.value = null
+        if (Regex("https?://\\S+").matches(text)) {
+            Toast.makeText(context, "This is a link. To use a picture, hold your finger on it and share the image.", Toast.LENGTH_LONG).show()
+            return@LaunchedEffect
+        }
         screen = NONE
         if (text.length > 150 || Wishes.parse(text).isNotEmpty()) {
             model.readAnswer(text)
@@ -141,10 +185,25 @@ fun App(model: AppViewModel) {
         }
     }
 
+    LaunchedEffect(sharedImage) {
+        val uri = sharedImage ?: return@LaunchedEffect
+        val target = model.coverTarget()
+        if (target != null) {
+            bookId = target
+            detailTab = 0
+            crop(uri.toString(), whole = true, fromOutside = true)
+        } else {
+            screen = NONE
+            model.readPhoto(uri)
+        }
+        model.sharedImage.value = null
+    }
+    LaunchedEffect(photo == PhotoState.None) { if (photo == PhotoState.None) places.removeState("photo") }
+
     val book = everything?.firstOrNull { it.id == bookId }
     BackHandler(screen != NONE || photo != PhotoState.None || page != 0) {
         when {
-            screen == EDIT || screen == SHELF || screen == BACK_COVER || screen == NOTES || screen == LOAN || (screen == SEARCH && choosingEdition) -> screen = DETAIL
+            screen == EDIT || screen == SHELF || screen == BACK_COVER || screen == NOTES || screen == LOAN || screen == CROP || (screen == SEARCH && choosingEdition) -> screen = DETAIL
             screen == MANUAL -> screen = SEARCH
             screen != NONE -> screen = NONE
             photo != PhotoState.None -> model.closePhoto()
@@ -154,7 +213,17 @@ fun App(model: AppViewModel) {
 
     Box(Modifier.fillMaxSize().background(Yaru.Background)) {
         when {
-            screen == SEARCH -> SearchScreen(
+            screen == CROP && book != null -> CropScreen(
+                book, cropping, if (cropWhole) Crop() else Crop(0.1f, 0.1f, 0.9f, 0.9f),
+                onOther = if (!cropShared) null else ({
+                    model.endCoverSearch()
+                    screen = NONE
+                    model.readPhoto(Uri.parse(cropping))
+                }),
+                onUse = { image, part -> model.setCover(book, image, part); screen = DETAIL },
+                onClose = { screen = DETAIL },
+            )
+            screen == SEARCH -> places.SaveableStateProvider("search") { SearchScreen(
                 model, query, choosing = replacing != null || choosingEdition, wishing, { wishing = it },
                 onQuery = { query = it; model.searchCatalogue(it) },
                 onPick = { r ->
@@ -168,7 +237,7 @@ fun App(model: AppViewModel) {
                 },
                 onManual = { screen = MANUAL },
                 onClose = { screen = if (choosingEdition) DETAIL else NONE },
-            )
+            ) }
             screen == SHELF && book != null -> ShelfScreen(
                 model, book, subject,
                 onSubject = { subject = it; model.suggestShelves(book, it) },
@@ -198,14 +267,11 @@ fun App(model: AppViewModel) {
             }
             screen == STATS -> StatsScreen(books.orEmpty()) { screen = NONE }
             screen == PICK -> PickScreen(books.orEmpty(), chosen, model.library::coverOf, { chosen = it }) { screen = NONE }
-            screen == DETAIL && book != null -> DetailScreen(
-                book, model.library.coverOf(book), detailTab, { detailTab = it },
+            screen == DETAIL && book != null -> places.SaveableStateProvider("detail") { DetailScreen(
+                book, model.library.coverOf(book), { coverSheet = true }, detailTab, { detailTab = it },
                 about = {
                     AboutBook(model, book, onEdit = { screen = BACK_COVER }) {
-                        libraryQuery = it
-                        libraryFilter = if (book.wished) WISHLIST else 0
-                        page = 0
-                        screen = NONE
+                        showLibrary(it, if (book.wished) WISHLIST else 0)
                     }
                 },
                 onClose = { screen = NONE },
@@ -237,9 +303,9 @@ fun App(model: AppViewModel) {
                     screen = NONE
                     model.delete(book)
                 },
-            )
+            ) }
             screen == ABOUT -> AboutScreen(model, hasBooks = !everything.isNullOrEmpty()) { screen = NONE }
-            photo != PhotoState.None -> PhotoScreen(
+            photo != PhotoState.None -> places.SaveableStateProvider("photo") { PhotoScreen(
                 photo, model.checking,
                 answers = { list ->
                     CheckAnswers(
@@ -258,18 +324,14 @@ fun App(model: AppViewModel) {
                 onToggle = model::toggle, onChange = { openSearch(it.found.isbn ?: it.found.record?.let { r -> "${r.title.substringBefore(": ")} ${r.author}" } ?: it.found.seenText, it.id) },
                 onAdd = { wished ->
                     model.addSelected(wished)
-                    libraryQuery = ""
-                    libraryFilter = if (wished) WISHLIST else 0
-                    page = 0
+                    showLibrary("", if (wished) WISHLIST else 0)
                 },
-            )
+            ) }
             else -> Column {
-                Box(Modifier.weight(1f)) {
+                Box(Modifier.weight(1f)) { places.SaveableStateProvider("page $page") {
                     if (page == 0) {
                         LibraryScreen(books, wishes, libraryFilter, { libraryFilter = it }, libraryQuery, { libraryQuery = it }, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, onBought = model::bought, update = update?.versionName.takeIf { model.updates.enabled }, backupProblem = autoBackup?.problem != null, onStats = { screen = STATS }, onAbout = { model.backupMessage.value = null; screen = ABOUT }) {
-                            bookId = it.id
-                            detailTab = 0
-                            screen = DETAIL
+                            openBook(it, 0)
                         }
                     } else if (page == 1) {
                         FindScreen(model, books.orEmpty(), wishes) { open(context, it) }
@@ -278,18 +340,31 @@ fun App(model: AppViewModel) {
                             books.orEmpty(), wishes, request, { request = it }, books.orEmpty().filter { it.id in chosen },
                             onChoose = { screen = PICK }, onDrop = { chosen = chosen - it.id }, onPaste = model::readAnswer, model.library::coverOf,
                         ) {
-                            bookId = it.id
-                            detailTab = 1
-                            screen = DETAIL
+                            openBook(it, 1)
                         }
                     }
-                }
+                } }
                 // Con la tastiera aperta la barra lascia il posto al contenuto.
                 if (!WindowInsets.isImeVisible) NavBar(page) { page = it }
             }
         }
     }
 
+    if (coverSheet && book != null) {
+        CoverSheet(
+            book,
+            onCamera = { coverSheet = false; shoot(coverCamera::launch) },
+            onGallery = { coverSheet = false; coverGallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onOnline = {
+                coverSheet = false
+                model.startCoverSearch(book)
+                open(context, "https://www.google.com/search?tbm=isch&q=${Uri.encode(CoverSearch.query(book))}")
+            },
+            onAutomatic = { coverSheet = false; model.automaticCover(book) },
+            onRemove = { coverSheet = false; model.removeCover(book) },
+            onClose = { coverSheet = false },
+        )
+    }
     if (sheet) {
         ModalBottomSheet({ sheet = false }, containerColor = Yaru.Background) {
             Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 24.dp), Arrangement.spacedBy(12.dp)) {

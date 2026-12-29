@@ -15,13 +15,13 @@ class BackupTest {
     private val levi = Book(title = "Se questo è un uomo", author = "Primo Levi", addedAt = 5)
 
     @Test fun roundTripKeepsEverythingButTheCover() {
-        val back = Backup.read(Backup.write(listOf(eco, levi)))
+        val back = books(Backup.write(listOf(eco, levi)))
         // id nuovo e copertina da riscaricare
         assertEquals(listOf(eco.copy(id = 0, coverFile = null, pending = true), levi), back)
     }
 
     @Test fun restoringTwiceAddsNothing() {
-        assertTrue(Backup.missing(Backup.read(Backup.write(listOf(eco, levi))), listOf(eco, levi)).isEmpty())
+        assertTrue(Backup.missing(books(Backup.write(listOf(eco, levi))), listOf(eco, levi)).isEmpty())
         assertEquals(listOf(levi), Backup.missing(listOf(eco, levi), listOf(eco)))
         assertEquals("un'altra edizione è un altro libro", 1, Backup.missing(listOf(eco.copy(isbn = null, year = "2020")), listOf(eco)).size)
     }
@@ -30,7 +30,9 @@ class BackupTest {
 
     @Test fun otherFilesAreRefused() {
         for (bad in listOf("", "ciao", "[]", "{}", """{"app":"Altro","format":1,"books":[]}""", """{"app":"RossLibrary","format":3,"books":[]}""", Backup.write(listOf(eco)).dropLast(20))) {
-            assertTrue(bad, runCatching { Backup.read(bad) }.exceptionOrNull() is IOException)
+            assertTrue(bad, runCatching { books(bad) }.exceptionOrNull() is IOException)
         }
     }
+
+    private fun books(text: String) = Backup.read(text).map { it.book }
 }

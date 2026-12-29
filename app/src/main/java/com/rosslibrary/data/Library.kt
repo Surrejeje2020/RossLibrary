@@ -4,8 +4,10 @@ import com.rosslibrary.catalog.AboutFinder
 import com.rosslibrary.catalog.Classifier
 import com.rosslibrary.catalog.Dewey
 import com.rosslibrary.catalog.Tags
+import com.rosslibrary.catalog.runCatchingIo
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -54,6 +56,7 @@ class Library(
             b.id, b.title, b.author, if (keep) b.blurb else a.blurb, if (keep) b.blurbSource else a.source,
             Tags.merge(b.tagList(), a.tags).joinToString("\n"), pending = !a.complete,
         )
+        if (a.complete && b.coverFile == null && !b.ownCover) appleCover(b, a.artwork)
         a.complete
     }
 
@@ -63,6 +66,62 @@ class Library(
             if (!findAbout(b.id)) return
             delay(ABOUT_PAUSE_MS)
         }
+        for (b in dao.coverless()) {
+            val artwork = try {
+                aboutFinder.artwork(b.title, b.author)
+            } catch (_: IOException) {
+                return
+            }
+            appleCover(b, artwork)
+            delay(ABOUT_PAUSE_MS)
+        }
+    }
+
+    /** Se l'immagine non arriva, il libro resta fra quelli da riprovare. */
+    private suspend fun appleCover(b: Book, artwork: String) {
+        val file = if (artwork.isEmpty()) null else saveCover(runCatchingIo { aboutFinder.image(artwork) } ?: return)
+        dao.coverFound(b.id, b.title, b.author, file)
+        dropUnused(b.id, file)
+    }
+
+    /** Nome sempre nuovo: con lo stesso nome la schermata terrebbe la copertina vecchia. */
+    private suspend fun saveCover(bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        coverDir.mkdirs()
+        "${UUID.randomUUID()}.jpg".also { File(coverDir, it).writeBytes(bytes) }
+    }
+
+    /** Cancella le copertine che il libro non usa: nel frattempo può averne avuta un'altra. */
+    private suspend fun dropUnused(id: Long, vararg files: String?) {
+        val used = dao.get(id)?.coverFile
+        withContext(Dispatchers.IO) { files.forEach { f -> if (f != null && f != used) File(coverDir, f).delete() } }
+    }
+
+    /** Copertina scelta dall'utente; null la toglie. */
+    suspend fun setCover(id: Long, image: ByteArray?) {
+        val old = dao.get(id)?.coverFile
+        dao.setCover(id, image?.let { saveCover(it) })
+        dropUnused(id, old)
+    }
+
+    suspend fun automaticCover(id: Long) {
+        val old = dao.get(id)?.coverFile
+        dao.askCover(id)
+        dropUnused(id, old)
+        classifyPending()
+    }
+
+    /** La copia comprende le copertine scelte dall'utente; le altre si riscaricano. */
+    suspend fun backup(books: List<Book>): String = withContext(Dispatchers.IO) {
+        Backup.write(books) { b -> if (b.ownCover) runCatchingIo { coverOf(b)?.readBytes() } else null }
+    }
+
+    /** Aggiunge i libri di una copia che mancano. Restituisce quanti sono e quanti c'erano già. */
+    suspend fun restore(text: String): Pair<Int, Int> {
+        val saved = Backup.read(text)
+        val missing = Backup.missing(saved.map { it.book }, dao.list()).toSet()
+        val books = saved.filter { it.book in missing }.map { s -> s.cover?.let { s.book.copy(coverFile = saveCover(it), ownCover = true) } ?: s.book }
+        if (books.isNotEmpty()) add(books)
+        return books.size to saved.size - books.size
     }
 
     /** Dalla lista dei desideri alla libreria. */
@@ -99,18 +158,9 @@ class Library(
                     } catch (_: IOException) {
                         return@withLock
                     }
-                    val cover = r.cover?.let { bytes ->
-                        withContext(Dispatchers.IO) {
-                            coverDir.mkdirs()
-                            // Nome sempre nuovo: con lo stesso nome la schermata terrebbe la copertina vecchia.
-                            "${b.id}-${System.currentTimeMillis()}.jpg".also { File(coverDir, it).writeBytes(bytes) }
-                        }
-                    }
-                    val saved = dao.classified(b.id, b.title, b.author, r.dewey?.code.orEmpty(), r.dewey?.label.orEmpty(), cover)
-                    if (cover != null) {
-                        val unused = if (saved > 0) b.coverFile else cover
-                        withContext(Dispatchers.IO) { unused?.let { File(coverDir, it).delete() } }
-                    }
+                    val cover = r.cover?.let { saveCover(it) }
+                    dao.classified(b.id, b.title, b.author, r.dewey?.code.orEmpty(), r.dewey?.label.orEmpty(), cover)
+                    dropUnused(b.id, b.coverFile, cover)
                 }
             }
             if (aboutQueue.tryLock()) {

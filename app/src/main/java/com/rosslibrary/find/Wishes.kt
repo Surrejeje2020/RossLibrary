@@ -62,7 +62,7 @@ object Wishes {
             wishes -= wish
             val text = if (b.blurb.isEmpty() && b.tags.isEmpty()) wish else b
             update += b.copy(
-                id = wish.id, coverFile = wish.coverFile, notes = b.notes.ifEmpty { wish.notes },
+                id = wish.id, coverFile = b.coverFile ?: wish.coverFile, ownCover = b.ownCover || wish.ownCover, notes = b.notes.ifEmpty { wish.notes },
                 dewey = b.dewey.ifEmpty { wish.dewey }, deweyLabel = if (b.dewey.isEmpty()) wish.deweyLabel else b.deweyLabel,
                 blurb = text.blurb, blurbSource = text.blurbSource, tags = text.tags, aboutPending = text.aboutPending,
             )

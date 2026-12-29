@@ -64,9 +64,11 @@ class ReadingTest {
 
     @Test fun loansAreSavedButNotTold() {
         val b = Book(title = "Seta", author = "Alessandro Baricco", addedAt = 1, read = true, readAt = 5, lentTo = "Annalisa", lentAt = 7)
-        assertEquals(b, Backup.read(Backup.write(listOf(b))).single())
+        assertEquals(b, books(Backup.write(listOf(b))).single())
         val q = Librarian.question(listOf(b), "")
         assertTrue(q.contains("in prestito"))
         assertFalse(q.contains("Annalisa"))
     }
+
+    private fun books(text: String) = Backup.read(text).map { it.book }
 }
