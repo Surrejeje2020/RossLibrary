@@ -9,6 +9,8 @@ import java.time.ZoneId
 data class Stats(
     val total: Int,
     val read: Int,
+    /** Da consultare: contano nel totale, non fra i libri da leggere né negli scaffali. */
+    val reference: Int,
     /** Dal più vecchio al più recente, senza buchi. */
     val years: List<Pair<Int, Int>>,
     /** Letti di cui non si sa quando. */
@@ -17,6 +19,8 @@ data class Stats(
     val authors: List<Pair<String, Int>>,
     val average: Double?,
 ) {
+    val toRead: Int get() = total - read - reference
+
     /** [number] null: libri senza scaffale. */
     data class Shelf(val number: Int?, val read: Int, val total: Int)
 
@@ -34,8 +38,8 @@ data class Stats(
             val years = byYear.keys.minOrNull()?.let { first -> (maxOf(first, thisYear - YEARS + 1)..thisYear).map { it to (byYear[it] ?: 0) } }.orEmpty()
             val rated = read.filter { it.rating > 0 }
             return Stats(
-                total = books.size, read = read.size, years = years, undated = read.count { it.readAt == 0L },
-                shelves = books.groupBy { Dewey.classOf(it.dewey) }.map { (n, b) -> Shelf(n, b.count { it.read }, b.size) }.sortedWith(compareBy({ it.number == null }, { -it.total })),
+                total = books.size, read = read.size, reference = books.count { it.reference }, years = years, undated = read.count { it.readAt == 0L },
+                shelves = books.filter { !it.reference }.groupBy { Dewey.classOf(it.dewey) }.map { (n, b) -> Shelf(n, b.count { it.read }, b.size) }.sortedWith(compareBy({ it.number == null }, { -it.total })),
                 authors = books.filter { it.author.isNotBlank() }.groupBy { Words.fold(it.author) }.values.filter { it.size > 1 }
                     .sortedByDescending { it.size }.take(5).map { it.first().author to it.size },
                 average = if (rated.isEmpty()) null else rated.sumOf { it.rating }.toDouble() / rated.size,

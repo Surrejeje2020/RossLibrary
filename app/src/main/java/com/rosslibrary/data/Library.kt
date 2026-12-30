@@ -3,6 +3,7 @@ package com.rosslibrary.data
 import com.rosslibrary.catalog.AboutFinder
 import com.rosslibrary.catalog.Classifier
 import com.rosslibrary.catalog.Dewey
+import com.rosslibrary.catalog.Reference
 import com.rosslibrary.catalog.Tags
 import com.rosslibrary.catalog.runCatchingIo
 import java.io.File
@@ -131,7 +132,22 @@ class Library(
 
     suspend fun setNotes(id: Long, notes: String) = dao.setNotes(id, notes)
 
-    suspend fun setRead(book: Book, read: Boolean) = dao.setRead(book.id, read, if (read) finishedAt(book, System.currentTimeMillis()) else 0)
+    suspend fun setRead(book: Book, read: Boolean) = dao.setRead(
+        book.id, read,
+        when {
+            !read -> 0
+            book.reference && book.readAt > 0 -> book.readAt
+            else -> finishedAt(book, System.currentTimeMillis())
+        },
+    )
+
+    suspend fun setReference(id: Long) = dao.setReference(listOf(id))
+
+    /** Risposta ai libri proposti da [suggestedReference]: quelli non accettati non si propongono più. */
+    suspend fun answerReference(accepted: List<Long>, refused: List<Long>) {
+        accepted.chunked(SQL_IDS).forEach { dao.setReference(it) }
+        refused.chunked(SQL_IDS).forEach { dao.referenceRefused(it) }
+    }
 
     suspend fun setReadAt(id: Long, readAt: Long) = dao.setRead(id, true, readAt)
 
@@ -174,8 +190,14 @@ class Library(
     }
 
     companion object {
+        /** SQLite accetta al massimo 999 valori per comando. */
+        private const val SQL_IDS = 900
         private const val ABOUT_PAUSE_MS = 3500L
         private const val JUST_ADDED_MS = 2 * 24 * 60 * 60 * 1000L
+
+        /** I libri che sembrano da consultare e su cui l'utente non ha ancora detto niente. */
+        fun suggestedReference(books: List<Book>): List<Book> =
+            books.filter { !it.wished && !it.read && !it.reference && !it.referenceAsked && !it.pending && Reference.looksLike(it.title, it.dewey, it.deweyLabel) }
 
         /** Chi segna letto un libro appena catalogato di solito l'ha letto anni prima: la data resta da dire. */
         fun finishedAt(book: Book, now: Long): Long = if (now - book.addedAt < JUST_ADDED_MS) 0 else now

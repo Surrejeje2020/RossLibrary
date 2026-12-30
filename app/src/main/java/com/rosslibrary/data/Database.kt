@@ -55,6 +55,10 @@ data class Book(
     @ColumnInfo(defaultValue = "0") val lentAt: Long = 0,
     /** Quando è stato finito; zero se non si sa. */
     @ColumnInfo(defaultValue = "0") val readAt: Long = 0,
+    /** Da consultare, come un dizionario: né letto né da leggere. */
+    @ColumnInfo(defaultValue = "0") val reference: Boolean = false,
+    /** L'utente ha già detto se è da consultare: non si propone più. */
+    @ColumnInfo(defaultValue = "0") val referenceAsked: Boolean = false,
 ) {
     fun tagList(): List<String> = tags.split('\n').filter { it.isNotEmpty() }
 
@@ -102,8 +106,15 @@ interface BookDao {
     @Query("UPDATE books SET notes = :notes WHERE id = :id")
     suspend fun setNotes(id: Long, notes: String)
 
-    @Query("UPDATE books SET read = :read, readAt = :readAt WHERE id = :id")
+    @Query("UPDATE books SET read = :read, readAt = :readAt, reference = 0, referenceAsked = 1 WHERE id = :id")
     suspend fun setRead(id: Long, read: Boolean, readAt: Long)
+
+    /** La data di lettura resta: serve se l'utente ci ripensa. */
+    @Query("UPDATE books SET reference = 1, referenceAsked = 1, read = 0 WHERE id IN (:ids)")
+    suspend fun setReference(ids: List<Long>)
+
+    @Query("UPDATE books SET referenceAsked = 1 WHERE id IN (:ids)")
+    suspend fun referenceRefused(ids: List<Long>)
 
     @Query("UPDATE books SET lentTo = :to, lentAt = :since WHERE id = :id")
     suspend fun setLoan(id: Long, to: String, since: Long)
@@ -160,7 +171,7 @@ interface BookDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [Book::class], version = 5, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)])
+@Database(entities = [Book::class], version = 6, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)])
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 

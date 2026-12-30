@@ -38,6 +38,8 @@ object Backup {
         val lentTo: String = "",
         val lentAt: Long = 0,
         val readAt: Long = 0,
+        val reference: Boolean = false,
+        val referenceAsked: Boolean = false,
         /** Immagine JPEG in base64. */
         val cover: String? = null,
     )
@@ -47,7 +49,7 @@ object Backup {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
     fun write(books: List<Book>, cover: (Book) -> ByteArray? = { null }): String = json.encodeToString(
-        FileDto(APP, FORMAT, books.map { BookDto(it.title, it.author, it.publisher, it.year, it.isbn, it.bid, it.dewey, it.deweyLabel, it.read, it.addedAt, it.blurb, it.blurbSource, it.tagList(), it.wished, it.rating, it.notes, it.lentTo, it.lentAt, it.readAt, cover(it)?.let(Base64.getEncoder()::encodeToString)) }),
+        FileDto(APP, FORMAT, books.map { BookDto(it.title, it.author, it.publisher, it.year, it.isbn, it.bid, it.dewey, it.deweyLabel, it.read, it.addedAt, it.blurb, it.blurbSource, it.tagList(), it.wished, it.rating, it.notes, it.lentTo, it.lentAt, it.readAt, it.reference, it.referenceAsked, cover(it)?.let(Base64.getEncoder()::encodeToString)) }),
     )
 
     /** Un file di altro tipo, rovinato o di una versione futura è una [IOException]: la libreria non viene toccata. */
@@ -66,7 +68,7 @@ object Backup {
                 blurb = it.blurb, blurbSource = it.blurbSource, tags = it.tags.joinToString("\n"),
                 aboutPending = it.blurb.isEmpty() && it.tags.isEmpty(),
                 wished = it.wished, rating = it.rating.coerceIn(0, 5), notes = it.notes,
-                lentTo = it.lentTo, lentAt = it.lentAt, readAt = it.readAt,
+                lentTo = it.lentTo, lentAt = it.lentAt, readAt = it.readAt, reference = it.reference, referenceAsked = it.referenceAsked,
             )
             // Una copertina rovinata non deve impedire di riavere i libri.
             Saved(book, it.cover?.let { c -> runCatching { Base64.getDecoder().decode(c) }.getOrNull() })

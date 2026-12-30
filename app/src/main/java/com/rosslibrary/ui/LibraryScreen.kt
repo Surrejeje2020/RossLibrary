@@ -47,7 +47,7 @@ import java.io.File
 @Composable
 fun LibraryScreen(
     books: List<Book>?, wishes: List<Book>, filter: Int, onFilter: (Int) -> Unit, query: String, onQuery: (String) -> Unit, coverOf: (Book) -> File?, onAdd: () -> Unit, onPhoto: () -> Unit, onRead: (Book, Boolean) -> Unit, onBought: (Book) -> Unit,
-    update: String?, backupProblem: Boolean, onAbout: () -> Unit, onStats: () -> Unit, onOpen: (Book) -> Unit,
+    suggested: Int, onSuggested: () -> Unit, update: String?, backupProblem: Boolean, onAbout: () -> Unit, onStats: () -> Unit, onOpen: (Book) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Library", start = { IconAction(AppIcons.Info, "About", onAbout) }, end = {
@@ -73,7 +73,10 @@ fun LibraryScreen(
         LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(14.dp)) {
             item {
                 Field(query, "Title, author or keyword", search = true, onChange = onQuery)
-                Segments(listOf("All", "To read", "Read", "Wishlist"), filter, Modifier.padding(top = 12.dp), onFilter)
+                ScrollingSegments(listOf("All", "To read", "Read", "Reference", "Wishlist"), filter, Modifier.padding(top = 12.dp), onFilter)
+            }
+            if (suggested > 0 && (filter == 0 || filter == REFERENCE) && query.isBlank()) item {
+                FlatButton(if (suggested == 1) "1 book looks like a reference book" else "$suggested books look like reference books", Modifier.padding(top = 12.dp), icon = AppIcons.Info, onClick = onSuggested)
             }
             if (filter == 0 && query.isBlank() && books.isNotEmpty()) {
                 item {
@@ -99,6 +102,8 @@ fun LibraryScreen(
                         Note("Books you would like to have. Search the catalogue, photograph one in a bookshop, or bring in the ones Claude suggests from the Librarian page.")
                         PrimaryButton("Add a book you want", icon = AppIcons.Plus, onClick = onAdd)
                     }
+                } else if (filter == REFERENCE && query.isBlank()) {
+                    Note("Dictionaries, catalogues, atlases: books you look things up in. Open a book and choose Reference.", Modifier.padding(top = 24.dp))
                 } else Note("No books here.", Modifier.padding(top = 24.dp))
             }
             for ((shelf, content) in shelves) {
@@ -125,8 +130,9 @@ fun LibraryScreen(
     }
 }
 
-/** Quarta voce del filtro. */
-const val WISHLIST = 3
+/** Le ultime due voci del filtro. */
+const val REFERENCE = 3
+const val WISHLIST = 4
 
 /** Cartella di Yaru. */
 @Composable
@@ -140,8 +146,10 @@ private fun BookRow(b: Book, cover: File?, onToggle: () -> Unit, onOpen: () -> U
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Cover(b.title, b.author, cover)
         TwoLines(b.title, joinDetails(b.author, b.dewey.ifEmpty { if (b.pending) "looking up the shelf…" else "" }, if (b.rating > 0 && b.read) "${b.rating}/5" else "", if (b.lentTo.isNotEmpty()) "lent to ${b.lentTo}" else ""), Modifier.weight(1f))
-        Box(Modifier.clickable(role = Role.Button, onClickLabel = if (b.wished) "Move to library" else if (b.read) "Mark as to read" else "Mark as read", onClick = onToggle).padding(horizontal = 8.dp, vertical = 12.dp)) {
-            Tag(if (b.wished) "I have it" else if (b.read) "Read" else "To read", b.read)
+        // "Reference" si cambia solo dalla scheda: qui un tocco per sbaglio lo farebbe diventare letto.
+        val toggle = if (b.reference && !b.wished) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = if (b.wished) "Move to library" else if (b.read) "Mark as to read" else "Mark as read", onClick = onToggle)
+        Box(toggle.padding(horizontal = 8.dp, vertical = 12.dp)) {
+            Tag(if (b.wished) "I have it" else if (b.reference) "Reference" else if (b.read) "Read" else "To read", b.read)
         }
     }
 }
@@ -149,7 +157,14 @@ private fun BookRow(b: Book, cover: File?, onToggle: () -> Unit, onOpen: () -> U
 /** Scaffali in ordine Dewey; i libri senza codice in fondo. */
 fun shelves(books: List<Book>, query: String, filter: Int): List<Pair<Int?, List<Book>>> {
     val words = Words.tokens(query)
-    return books.filter { b -> filter == 0 || b.read == (filter == 2) }
+    return books.filter { b ->
+        when (filter) {
+            1 -> !b.read && !b.reference
+            2 -> b.read
+            REFERENCE -> b.reference
+            else -> true
+        }
+    }
         .filter { b -> Words.fold("${b.title} ${b.author} ${b.tags}").let { text -> words.all(text::contains) } }
         .sortedWith(compareBy({ it.dewey }, { Words.significant(it.author).lastOrNull().orEmpty() }, { Words.fold(it.title) }))
         .groupBy { Dewey.classOf(it.dewey) }.toList().sortedBy { it.first ?: 10 }
@@ -157,7 +172,7 @@ fun shelves(books: List<Book>, query: String, filter: Int): List<Pair<Int?, List
 
 @Composable
 fun DetailScreen(
-    b: Book, cover: File?, onCover: () -> Unit, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onBought: () -> Unit, onRating: (Int) -> Unit, onNotes: () -> Unit, onReadAt: (Long) -> Unit, onLend: () -> Unit, onReturned: () -> Unit, onSimilar: () -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
+    b: Book, cover: File?, onCover: () -> Unit, tab: Int, onTab: (Int) -> Unit, about: @Composable () -> Unit, onClose: () -> Unit, onRead: (Boolean) -> Unit, onReference: () -> Unit, onBought: () -> Unit, onRating: (Int) -> Unit, onNotes: () -> Unit, onReadAt: (Long) -> Unit, onLend: () -> Unit, onReturned: () -> Unit, onSimilar: () -> Unit, onEdit: () -> Unit, onShelf: () -> Unit, onEdition: () -> Unit, onFind: () -> Unit, onDelete: () -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -180,7 +195,7 @@ fun DetailScreen(
                 return@Column
             }
             if (b.wished) PrimaryButton("I have it: move to library", icon = AppIcons.Library, onClick = onBought)
-            else Segments(listOf("To read", "Read"), if (b.read) 1 else 0) { onRead(it == 1) }
+            else Segments(listOf("To read", "Read", "Reference"), if (b.reference) 2 else if (b.read) 1 else 0) { if (it == 2) onReference() else onRead(it == 1) }
             if (b.read && !b.wished) ReadDateRow(b, onReadAt)
             MineCard(b, onRating, onNotes)
             if (b.lentTo.isNotEmpty()) LoanCard(b, onReturned)

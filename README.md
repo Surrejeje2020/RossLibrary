@@ -17,6 +17,7 @@ Android 8 o successivo. I testi dell'app sono in inglese. Kotlin, Compose e Room
 - **Find**: audiolibri su LibriVox, ebook e audiolibri su Apple Books con il prezzo, e link alla ricerca di Project Gutenberg, MLOL, Kobo, Audible e Storytel.
 - **Librarian**: si scrive che cosa si vorrebbe leggere e si ricevono proposte fra i propri libri e, con l'app Claude, fra quelli nuovi. Si può partire da libri scelti.
 - **Wishlist**: i libri che si vorrebbero avere, controllati nel catalogo.
+- **Reference**: dizionari, cataloghi e atlanti si segnano da consultare, né letti né da leggere.
 - **Voto e note** personali per ogni libro.
 - **Do I have it?**: in libreria si fotografa un codice a barre e l'app dice se il libro è già in casa.
 - **Prestiti**: a chi è stato dato un libro e da quando.
@@ -50,6 +51,12 @@ La domanda chiede a Claude di chiudere con i libri nuovi, uno per riga, nella fo
 ## Lista dei desideri, voti e note
 
 I desideri stanno nel filtro **Wishlist** della Library, separati dai libri posseduti. **I have it** li sposta in libreria con le note già scritte; lo stesso succede aggiungendo il libro in un altro modo, per esempio con una foto. I libri letti hanno un voto da 1 a 5; toccando di nuovo lo stesso voto si toglie. Le note si possono scrivere anche sui desideri.
+
+## Libri da consultare
+
+Dizionari, cataloghi e atlanti non si leggono dall'inizio alla fine: nella scheda si segnano come **Reference**, accanto a **To read** e **Read**, e si ritrovano nel filtro **Reference** della Library. Restano al loro posto sullo scaffale. Nelle statistiche contano a parte e il libraio non li propone da leggere; nella domanda per Claude hanno un elenco separato.
+
+Se il titolo o il codice Dewey fanno pensare a un'opera di consultazione, in cima alla Library compare un avviso: si apre l'elenco, si tolgono i libri che invece si vogliono leggere e si conferma una volta sola. I romanzi con "atlante" o "dizionario" nel titolo non vengono proposti, se hanno già il codice Dewey.
 
 ## Ce l'ho già?
 
@@ -115,6 +122,7 @@ In locale: `scripts/release.sh` con un file `keystore.properties` (`storeFile`, 
 
 | Versione | Novità |
 |---|---|
+| [0.7.2](note-di-rilascio/0.7.2.md) | Etichetta Reference per i libri da consultare |
 | [0.7.1](note-di-rilascio/0.7.1.md) | Copertine proprie, tasto fotocamera, elenchi che restano dov'erano |
 | [0.7.0](note-di-rilascio/0.7.0.md) | Copia automatica, prestiti, "Ce l'ho già?", statistiche |
 | [0.6.0](note-di-rilascio/0.6.0.md) | Lista dei desideri, consigli da libri scelti, voti e note |

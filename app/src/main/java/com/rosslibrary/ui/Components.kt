@@ -5,8 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -126,6 +131,28 @@ fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier
     }
 }
 
+/** Come [Segments], ma ogni voce è larga quanto il suo testo: se non ci stanno tutte la riga scorre di lato. */
+@Composable
+fun ScrollingSegments(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    val scroll = rememberScrollState()
+    // La voce scelta resta in vista anche quando la sceglie l'app.
+    LaunchedEffect(selected, scroll.maxValue) {
+        if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue * selected / options.lastIndex)
+    }
+    BoxWithConstraints(modifier.fillMaxWidth().clip(ControlShape).background(Yaru.Border)) {
+        Row(Modifier.horizontalScroll(scroll).widthIn(min = maxWidth).padding(3.dp).selectableGroup(), Arrangement.SpaceBetween) {
+            options.forEachIndexed { i, text ->
+                val on = i == selected
+                Box(
+                    Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Yaru.Surface else Color.Transparent)
+                        .selectable(on, role = Role.Tab) { onSelect(i) }.heightIn(min = 44.dp).padding(horizontal = 9.dp),
+                    Alignment.Center,
+                ) { Text(text, color = Yaru.Text, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = 15.sp, maxLines = 1) }
+            }
+        }
+    }
+}
+
 @Composable
 fun Tag(text: String, accent: Boolean) {
     Text(
@@ -186,7 +213,7 @@ fun Cover(title: String, author: String, file: File?, large: Boolean = false) {
                 Arrangement.SpaceBetween, Alignment.CenterHorizontally,
             ) {
                 val longest = main.split(' ').maxOf { it.length }
-                val points = if (large) (if (longest > 11) 9.5f else if (longest > 8 || main.length > 40) 11f else 13f) else if (longest > 8) 4.8f else if (longest > 7) 5.7f else 6.5f
+                val points = if (large) (if (longest > 10) 9f else if (longest > 9) 10f else if (longest > 8 || main.length > 40) 11f else 13f) else if (longest > 8) 4.8f else if (longest > 7) 5.7f else 6.5f
                 Text(
                     main, color = gold, fontWeight = FontWeight.Bold, fontSize = fixed(points), lineHeight = fixed(points * 1.15f), textAlign = TextAlign.Center,
                     maxLines = 5, overflow = TextOverflow.Ellipsis,

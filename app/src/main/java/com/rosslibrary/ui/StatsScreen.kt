@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -39,10 +40,10 @@ fun StatsScreen(books: List<Book>, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         HeaderBar("Statistics", start = { IconAction(AppIcons.Back, "Back", onClose) })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(14.dp), Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tile("${s.total}", "Books", Modifier.weight(1f))
-                Tile("${s.read}", "Read", Modifier.weight(1f))
-                Tile("${s.total - s.read}", "To read", Modifier.weight(1f))
+            val tiles = listOfNotNull(s.total to "Books", s.read to "Read", s.toRead to "To read", if (s.reference > 0) s.reference to "Reference" else null)
+            // Quattro riquadri in fila stanno solo con i caratteri di misura normale.
+            for (row in tiles.chunked(if (tiles.size > 3 && LocalDensity.current.fontScale > 1.05f) 2 else 4)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((n, label) in row) Tile("$n", label, Modifier.weight(1f)) }
             }
             Panel("Finished each year") {
                 if (s.years.isEmpty()) Note("Nothing to show yet. Mark a book as read and set when you finished it.")
@@ -56,7 +57,7 @@ fun StatsScreen(books: List<Book>, onClose: () -> Unit) {
                 }
                 if (s.undated > 0) Note(if (s.undated == 1) "1 read book has no date: open it to add one." else "${s.undated} read books have no date: open them to add one.")
             }
-            Panel("How much of each shelf you have read") {
+            if (s.shelves.isNotEmpty()) Panel("How much of each shelf you have read") {
                 for (shelf in s.shelves) {
                     Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(5.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -86,7 +87,7 @@ private fun nameOf(s: Stats.Shelf) = s.number?.let { "${it}00 · ${Dewey.classes
 private fun Tile(value: String, label: String, modifier: Modifier) = ListCard(modifier) {
     Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = Yaru.Text, fontWeight = FontWeight.Bold, fontSize = 26.sp)
-        Text(label, color = Yaru.TextSecondary, fontSize = 14.sp)
+        Text(label, color = Yaru.TextSecondary, fontSize = 14.sp, maxLines = 1)
     }
 }
 

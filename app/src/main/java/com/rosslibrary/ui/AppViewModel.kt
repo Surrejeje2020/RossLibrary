@@ -289,6 +289,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setNotes(book: Book, notes: String) { viewModelScope.launch { library.setNotes(book.id, notes) } }
     fun edit(book: Book) { viewModelScope.launch { library.edit(book) } }
     fun setRead(book: Book, read: Boolean) { viewModelScope.launch { library.setRead(book, read) } }
+    fun setReference(book: Book) { viewModelScope.launch { library.setReference(book.id) } }
+    fun answerReference(accepted: List<Long>, refused: List<Long>) { viewModelScope.launch { library.answerReference(accepted, refused) } }
     fun setReadAt(book: Book, date: Long) { viewModelScope.launch { library.setReadAt(book.id, date) } }
     fun setLoan(book: Book, to: String, since: Long) { viewModelScope.launch { library.setLoan(book.id, to, since) } }
     fun delete(book: Book) { viewModelScope.launch { library.delete(book) } }

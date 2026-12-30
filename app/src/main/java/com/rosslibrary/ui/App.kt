@@ -52,6 +52,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rosslibrary.data.Book
 import com.rosslibrary.data.CoverSearch
+import com.rosslibrary.data.Library
 import com.rosslibrary.find.Wishes
 import com.rosslibrary.photo.Crop
 import java.io.File
@@ -70,6 +71,7 @@ private const val PICK = 9
 private const val LOAN = 10
 private const val STATS = 11
 private const val CROP = 12
+private const val REFERENCES = 13
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -78,6 +80,7 @@ fun App(model: AppViewModel) {
     val everything by model.everything.collectAsStateWithLifecycle()
     val books = remember(everything) { everything?.filter { !it.wished } }
     val wishes = remember(everything) { everything.orEmpty().filter { it.wished } }
+    val suggested = remember(books) { Library.suggestedReference(books.orEmpty()) }
     val message by model.message.collectAsStateWithLifecycle()
     val shared by model.sharedText.collectAsStateWithLifecycle()
     val update by model.updates.available.collectAsStateWithLifecycle(null)
@@ -265,6 +268,10 @@ fun App(model: AppViewModel) {
                 model.setLoan(book, to, since)
                 screen = DETAIL
             }
+            screen == REFERENCES -> ReferenceScreen(suggested, model.library::coverOf, { screen = NONE }) { yes, no ->
+                model.answerReference(yes, no)
+                screen = NONE
+            }
             screen == STATS -> StatsScreen(books.orEmpty()) { screen = NONE }
             screen == PICK -> PickScreen(books.orEmpty(), chosen, model.library::coverOf, { chosen = it }) { screen = NONE }
             screen == DETAIL && book != null -> places.SaveableStateProvider("detail") { DetailScreen(
@@ -276,6 +283,7 @@ fun App(model: AppViewModel) {
                 },
                 onClose = { screen = NONE },
                 onRead = { model.setRead(book, it) },
+                onReference = { model.setReference(book) },
                 onBought = { model.bought(book) },
                 onRating = { model.setRating(book, it) },
                 onNotes = { screen = NOTES },
@@ -330,7 +338,7 @@ fun App(model: AppViewModel) {
             else -> Column {
                 Box(Modifier.weight(1f)) { places.SaveableStateProvider("page $page") {
                     if (page == 0) {
-                        LibraryScreen(books, wishes, libraryFilter, { libraryFilter = it }, libraryQuery, { libraryQuery = it }, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, onBought = model::bought, update = update?.versionName.takeIf { model.updates.enabled }, backupProblem = autoBackup?.problem != null, onStats = { screen = STATS }, onAbout = { model.backupMessage.value = null; screen = ABOUT }) {
+                        LibraryScreen(books, wishes, libraryFilter, { libraryFilter = it }, libraryQuery, { libraryQuery = it }, model.library::coverOf, onAdd = { sheet = true }, onPhoto = ::takePhoto, onRead = model::setRead, onBought = model::bought, suggested = suggested.size, onSuggested = { screen = REFERENCES }, update = update?.versionName.takeIf { model.updates.enabled }, backupProblem = autoBackup?.problem != null, onStats = { screen = STATS }, onAbout = { model.backupMessage.value = null; screen = ABOUT }) {
                             openBook(it, 0)
                         }
                     } else if (page == 1) {

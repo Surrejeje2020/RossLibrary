@@ -49,3 +49,4 @@
 3. **0.6.0 (fatta).** Lista dei desideri, consigli a partire da libri scelti, voto e note.
 4. **0.7.0 (fatta).** Copia automatica settimanale, prestiti, "Ce l'ho già?" dal codice a barre, statistiche. La copia va in un solo file scelto dall'utente, non in una cartella: così è possibile anche Google Drive.
 5. **0.7.1 (fatta, richiesta a dicembre 2026).** Tornando indietro gli elenchi restano dov'erano; tasto fotocamera accanto al +; copertine mancanti: ricerca anche su Apple Books, foto propria, ricerca su Google con ritorno da "Condividi", copertina disegnata.
+6. **0.7.2 (fatta, richiesta il 30 dicembre 2026).** Etichetta **Reference** per cataloghi e dizionari, che non si leggono; l'app propone quelli che riconosce.

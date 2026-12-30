@@ -83,6 +83,34 @@ fun NotesScreen(book: Book, onClose: () -> Unit, onSave: (String) -> Unit) {
     }
 }
 
+/** I libri che sembrano da consultare: l'utente conferma in una volta sola. */
+@Composable
+fun ReferenceScreen(books: List<Book>, coverOf: (Book) -> File?, onClose: () -> Unit, onDone: (accepted: List<Long>, refused: List<Long>) -> Unit) {
+    var refused by rememberSaveable { mutableStateOf(listOf<Long>()) }
+    val (no, yes) = books.map { it.id }.partition { it in refused }
+    Column(Modifier.fillMaxSize()) {
+        HeaderBar("Reference books", start = { IconAction(AppIcons.Back, "Back", onClose) })
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
+            item { Note("These look like books you look things up in, not books to read. Untick the ones you do want to read.", Modifier.padding(bottom = 8.dp)) }
+            items(books, { it.id }) { b ->
+                val on = b.id !in refused
+                Row(
+                    Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { refused = if (on) refused + b.id else refused - b.id }.padding(vertical = 8.dp),
+                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                ) {
+                    Checkbox(on, null, Modifier.padding(start = 6.dp), colors = CheckboxDefaults.colors(checkedColor = Yaru.AccentButton))
+                    Cover(b.title, b.author, coverOf(b))
+                    TwoLines(b.title, joinDetails(b.author, b.dewey), Modifier.weight(1f))
+                }
+            }
+        }
+        PrimaryButton(
+            if (yes.isEmpty()) "None of these" else if (yes.size == 1) "Mark 1 book as Reference" else "Mark ${yes.size} books as Reference",
+            Modifier.navigationBarsPadding().padding(14.dp),
+        ) { onDone(yes, no) }
+    }
+}
+
 /** Scelta dei libri da cui far partire il libraio. */
 @Composable
 fun PickScreen(books: List<Book>, chosen: List<Long>, coverOf: (Book) -> File?, onChange: (List<Long>) -> Unit, onClose: () -> Unit) {
